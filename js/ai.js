@@ -56,6 +56,19 @@ Règles :
       .map((a) => `${a.name} (${a.dailyMinutes} min)`)
       .join(", ") || "rien de prévu";
 
+    const jEntries = (st.journal || []).slice(-3)
+      .map((j) => `${(j.date || "").slice(0, 10)}: ${j.type === "review" ? "[bilan hebdo] " : ""}${(j.text || "").slice(0, 160)}`)
+      .join("\n") || "aucune";
+    const month = window.LQStore.financeMonth();
+    const inc = month.filter((t) => t.type === "income").reduce((a, t) => a + t.amount, 0);
+    const exp = month.filter((t) => t.type === "expense").reduce((a, t) => a + t.amount, 0);
+    const last7 = Object.keys(st.log).filter((d) => (new Date() - new Date(d)) / 86400000 <= 7);
+    const avg = (f) => {
+      const vals = last7.map((d) => st.log[d][f]).filter((v) => v != null);
+      return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : "?";
+    };
+    const dreams = (st.dreams || []).map((d) => d.title).join(", ") || "aucun";
+
     return [
       `PROFIL : ${p.name || "joueur anonyme"}, rythme ${p.pace}, ${p.timePerDay} min/jour disponibles, domaines prioritaires : ${p.focusAreas.join(", ") || "non précisés"}.`,
       `Niveau ${info.level} — ${st.xp} XP. Série : ${streak()} jours.`,
@@ -63,6 +76,10 @@ Règles :
       `OBJECTIFS EN COURS :\n${goals}`,
       `CHECK-INS RÉCENTS :\n${checkins.join("\n") || "aucun"}`,
       `7 DERNIERS JOURS :\n${week.join("\n") || "aucun historique"}`,
+      `SANTÉ (moyennes 7j) : sommeil ${avg("sleep")} h, eau ${avg("water")} verres/jour.`,
+      `FINANCE (ce mois) : revenus ${inc.toFixed(2)} €, dépenses ${exp.toFixed(2)} €, budget ${st.finance.budget || "non défini"} €.`,
+      `JOURNAL RÉCENT :\n${jEntries}`,
+      `RÊVES : ${dreams}.`,
       p.journal && p.journal.length
         ? `CE QUE TU AS DÉJÀ APPRIS SUR LUI :\n${p.journal.slice(-6).map((j) => `Q: ${j.q} → R: ${j.a}`).join("\n")}`
         : "TU NE CONNAIS PAS ENCORE GRAND-CHOSE DE LUI."
@@ -163,6 +180,8 @@ Règles : si la cible hebdo est atteinte à 80%+ → augmente de 10-20%. Si en d
       return parseJsonLoose(raw);
     },
 
-    reactToAnswer: (question, answer) => chat(`Je viens de répondre à ta question "${question}" : "${answer}". En une ou deux phrases max, réagis et note ce que ça t'apprend sur moi.`)
+    reactToAnswer: (question, answer) => chat(`Je viens de répondre à ta question "${question}" : "${answer}". En une ou deux phrases max, réagis et note ce que ça t'apprend sur moi.`),
+
+    portrait: () => chat("Fais-moi le portrait de qui je suis en ce moment, d'après toutes mes données (habitudes, humeur, argent, santé, journal, rêves) : forces, angles morts, et une phrase de prophétie motivateuse si je continue comme ça.", { maxTokens: 700 })
   };
 })();

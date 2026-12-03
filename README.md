@@ -1,40 +1,47 @@
-# ⚔️ LifeQuest v2 — Ta vie, en jeu
+# ⚔️ LifeQuest v3 — Ton Life OS gamifié
 
 Application web **PWA** (PC + mobile) qui transforme ta vie en jeu vidéo :
-planning hebdomadaire, **objectifs évolutifs**, quêtes quotidiennes, minuteur,
-XP, niveaux, séries 🔥, check-in humeur/énergie — et un **coach IA** qui apprend
-à te connaître et adapte la difficulté tout seul.
+quêtes quotidiennes, planning hebdomadaire, **objectifs évolutifs**, **journal**,
+**finance**, **santé**, **rêves**, **badges**, **heatmap d'activité**, sons,
+confettis — et un **coach IA multi-clés** (bascule automatique) qui apprend
+à te connaître.
 
 100 % local : aucune inscription, aucun serveur, tes données restent sur ton appareil.
 
 ---
 
-## ✨ Nouveautés v2
+## ✨ Nouveautés v3
 
-- 🧭 **Onboarding** : 4 questions au premier lancement (prénom, domaines prioritaires, temps dispo, premier objectif) → l'app génère tes quêtes de départ.
-- 📅 **Planning hebdomadaire** : chaque activité et quête a ses **jours d'activation** ; vue semaine avec charge par jour.
-- 🏆 **Objectifs évolutifs** : progrès par petits pas, et **toutes les 7 jours la difficulté s'ajuste** (règles auto, ou propositions de l'IA que tu valides).
-- 🧭 **Check-in quotidien** : humeur + énergie en 10 secondes (+5 XP) — le coach s'y adapte.
-- 🎓 **Apprentissage** : le coach te pose des questions, garde tes réponses en mémoire et les réutilise.
-- 🌟 **Journée parfaite** : tout coché + tout le temps fait = +50 XP bonus.
-- ✨ **Design pro** : anneau de progression, animations de level-up, thème néon raffiné, layout desktop 2 colonnes.
+- 🧬 **Onglet Vie** : journal intime avec questions d'inspiration 🎲, recherche, séries d'écriture 🔥.
+- 📋 **Bilan de semaine** : note /5, victoire, leçon (+50 XP).
+- 💰 **Finance** : revenus, dépenses, solde du mois, budget mensuel avec barre d'alerte.
+- 😴 **Santé** : sommeil, poids, hydratation (8 verres d'eau cliquables 💧), historique 7 jours.
+- 😍 **Rêves** : ajoute tes grands rêves avec date cible et étapes cochables.
+- 📝 **Notes rapides** : capture tes idées en un clin d'œil.
+- 🏅 **12 badges** à débloquer (séries, niveaux, journal, finance, journée parfaite…).
+- 🔥 **Heatmap d'activité** : 12 semaines d'XP, style GitHub.
+- 🎵 **Sons** (WebAudio) : blip XP, fanfare de niveau, cloche de badge — coupables en un clic.
+- 🎉 **Confettis** : level-up, journée parfaite, badge débloqué.
+- 🌌 **Design aurora** : blobs animés, dégradés, 7 onglets.
+- 🧠 **Portrait de ma vie** : le coach IA dresse ton portrait d'après toutes tes données.
 
-## 🗺️ Les 6 onglets
+## 🗺️ Les 7 onglets
 
 | Onglet | Contenu |
 |---|---|
-| 🏠 Jour | Anneau de progression, check-in, quêtes, minuteur, temps par activité |
-| 📅 Planning | Semaine type (7 jours) + charge par jour |
-| 🎯 Objectifs | Objectifs évolutifs, activités avec jours, quêtes avec jours |
-| 📊 Stats | XP, niveaux, série, humeur/énergie sur 7 jours, répartition du temps |
-| 🤖 Coach | Conseil, quêtes suggérées, bilan, évolution IA, questions perso |
-| ⚙️ Plus | Profil, clé API, export/import/sync, installation |
+| 🏠 Jour | Anneau de progression, check-in, quêtes, minuteur, hydratation |
+| 📅 Semaine | Planning 7 jours, charge par jour, humeur de la semaine |
+| 🎯 Buts | Objectifs évolutifs, activités avec jours, quêtes avec jours |
+| 🧬 Vie | Journal, bilans, finance, santé, rêves, notes |
+| 📊 Stats | XP, niveaux, badges, heatmap, graphiques 14 jours |
+| 🤖 Coach | Conseil, quêtes, bilan, évolution IA, apprentissage, portrait |
+| ⚙️ Plus | Profil, clés API multi-fournisseurs, sons, export/import/sync |
 
 ## 🚀 En ligne
 
 L'app est publiée via **GitHub Pages** : ouvre le site, puis installe-la
 (« Ajouter à l'écran d'accueil » sur mobile, icône d'installation sur PC).
-Hors ligne une fois installée (service worker).
+Hors ligne une fois installée (service worker, cache v7).
 
 ## 🚀 Lancer en local (dev)
 
@@ -47,12 +54,16 @@ Puis http://localhost:8080
 
 ## 🤖 Activer le coach IA (optionnel)
 
-Onglet ⚙️ Plus → Fournisseur (Mistral, OpenAI, ou endpoint compatible OpenAI),
-modèle, clé API → Enregistrer → Tester. La clé ne quitte jamais ton appareil.
+Onglet ⚙️ Plus → ajoute **autant de clés que tu veux** (Gemini gratuit,
+OpenRouter, Grok, Mistral, OpenAI ou endpoint personnalisé). Si une clé échoue,
+l'app **bascule automatiquement sur la suivante**. Tu peux tester chaque clé 🧪
+et changer leur priorité ⬆️. La clé ne quitte jamais ton appareil.
 
 Fonctions IA : conseil du jour, suggestions de quêtes, bilan de semaine,
-**évolution des objectifs** (propositions JSON validées par toi), et
-**« Apprends à me connaître »** (questions/réponses mémorisées).
+**évolution des objectifs** (propositions JSON validées par toi),
+**« Apprends à me connaître »** (questions/réponses mémorisées) et
+**portrait de ta vie**. Le contexte du coach inclut humeur, sommeil, eau,
+finance, journal et rêves.
 Sans IA : tout fonctionne, avec calibration automatique par règles.
 
 ## 💾 Données & sync
@@ -64,13 +75,13 @@ Tout est local. Réglages → Export/Import JSON, ou « 🔗 Code de sync »
 
 ```
 lifequest/
-├── index.html            # Interface (6 onglets + onboarding + overlays)
+├── index.html            # Interface (7 onglets + onboarding + modales)
 ├── manifest.webmanifest  # Manifest PWA
-├── sw.js                 # Service worker (hors ligne, cache v2)
-├── css/style.css         # Thème néon, responsive, animations
+├── sw.js                 # Service worker (hors ligne, cache v7)
+├── css/style.css         # Design aurora, responsive, animations
 ├── js/
-│   ├── store.js          # État, migration v1→v2, XP/niveaux, objectifs, planning
-│   ├── ai.js             # Coach IA : contexte enrichi, évolution, apprentissage
-│   └── app.js            # UI, wizard, timer, stats, évolutions
+│   ├── store.js          # État, migration v1→v3, XP, badges, finance, journal
+│   ├── ai.js             # Coach IA multi-clés (failover), contexte enrichi, portrait
+│   └── app.js            # UI complète : journal, finance, santé, sons, confettis…
 └── icons/
 ```

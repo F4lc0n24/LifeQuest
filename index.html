@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#070a14">
-  <meta name="description" content="LifeQuest — transforme ta vie en jeu : planning, objectifs évolutifs, quêtes, stats et coach IA.">
+  <meta name="description" content="LifeQuest v3 — ton Life OS gamifié : quêtes, planning, objectifs, journal, finance, santé, rêves, coach IA.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -14,11 +14,13 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <canvas id="confetti"></canvas>
+
   <header class="topbar">
     <div class="brand">
       <span class="logo">⚔️</span>
       <div>
-        <h1>LifeQuest</h1>
+        <h1>Life<span class="grad-text">Quest</span></h1>
         <span id="level-label" class="level-label">Niveau 1</span>
       </div>
     </div>
@@ -58,16 +60,9 @@
       <div class="grid-2">
         <div class="col">
           <div class="card" id="checkin-card">
-            <div class="card-head"><h3>🧭 Check-in du jour</h3><span id="checkin-status" class="badge"></span></div>
-            <p class="muted small">10 secondes : aide ton coach à t'adapter.</p>
-            <div class="checkin-row">
-              <span class="checkin-label">Humeur</span>
-              <div id="checkin-mood" class="chip-row"></div>
-            </div>
-            <div class="checkin-row">
-              <span class="checkin-label">Énergie</span>
-              <div id="checkin-energy" class="chip-row"></div>
-            </div>
+            <div class="card-head"><h3>🧭 Check-in</h3><span id="checkin-status" class="badge"></span></div>
+            <div class="checkin-row"><span class="checkin-label">Humeur</span><div id="checkin-mood" class="chip-row"></div></div>
+            <div class="checkin-row"><span class="checkin-label">Énergie</span><div id="checkin-energy" class="chip-row"></div></div>
           </div>
 
           <div class="card">
@@ -76,7 +71,7 @@
               <button class="btn ghost small" data-action="goto" data-tab="goals">Gérer</button>
             </div>
             <ul id="habit-list" class="check-list"></ul>
-            <p id="habits-empty" class="empty hidden">Aucune quête prévue aujourd'hui. Crée-les dans l'onglet 🎯 Objectifs.</p>
+            <p id="habits-empty" class="empty hidden">Aucune quête prévue aujourd'hui.</p>
           </div>
         </div>
 
@@ -93,7 +88,6 @@
                 <button id="timer-toggle" class="btn primary">▶ Démarrer</button>
                 <button id="timer-reset" class="btn ghost">Réinitialiser</button>
               </div>
-              <p class="muted small" id="timer-hint">Chaque minute compte pour de l'XP.</p>
             </div>
           </div>
 
@@ -102,6 +96,11 @@
             <ul id="activity-progress" class="progress-list"></ul>
             <p id="activities-empty" class="empty hidden">Aucune activité prévue aujourd'hui.</p>
           </div>
+
+          <div class="card">
+            <div class="card-head"><h3>💧 Hydratation</h3><span id="water-count" class="badge">0 / 8</span></div>
+            <div id="water-quick" class="chip-row"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -109,16 +108,19 @@
     <!-- ===================== PLANNING ===================== -->
     <section id="tab-planning" class="tab">
       <div class="card">
-        <div class="card-head">
-          <h3>📅 Ma semaine</h3>
-          <span id="planning-total" class="badge"></span>
-        </div>
-        <p class="muted small">Ta semaine se construit dans l'onglet 🎯 Objectifs : chaque activité et quête a des jours d'activation (lun → dim).</p>
+        <div class="card-head"><h3>📅 Ma semaine</h3><span id="planning-total" class="badge"></span></div>
         <div id="week-grid" class="week-grid"></div>
       </div>
-      <div class="card">
-        <div class="card-head"><h3>⚖️ Charge par jour</h3></div>
-        <div id="load-chart" class="chart"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>⚖️ Charge par jour</h3></div>
+          <div id="load-chart" class="chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>🌡️ Humeur de la semaine</h3></div>
+          <div id="mood-chart" class="mood-chart"></div>
+          <p id="mood-empty" class="empty hidden">Fais tes check-ins pour voir la courbe.</p>
+        </div>
       </div>
     </section>
 
@@ -127,35 +129,30 @@
       <div class="card">
         <div class="card-head">
           <h3>🏆 Objectifs évolutifs</h3>
-          <button id="evolve-ai" class="btn small">🤖 Faire évoluer avec l'IA</button>
+          <button id="evolve-ai" class="btn small">🤖 Faire évoluer</button>
         </div>
-        <p class="muted small">Un objectif avance par petits pas. Toutes les 7 jours, LifeQuest (ou l'IA) adapte la difficulté : trop facile → ça monte, trop dur → ça s'allège.</p>
         <div id="goal-list" class="goal-list"></div>
-        <p id="goals-empty" class="empty hidden">Aucun objectif. Ex : « Courir 5 km », « Lire 3 livres », « Épargner 300 € ».</p>
+        <p id="goals-empty" class="empty hidden">Aucun objectif. Ex : « Courir 5 km », « Lire 3 livres ».</p>
         <form id="goal-form" class="inline-form">
-          <input id="goal-emoji" class="input emoji-input" type="text" maxlength="2" value="🏆" placeholder="🏆">
+          <input id="goal-emoji" class="input emoji-input" type="text" maxlength="2" value="🏆">
           <input id="goal-name" class="input" type="text" placeholder="Nouvel objectif…" required>
           <input id="goal-target" class="input time-input" type="number" min="1" placeholder="Cible" required>
-          <input id="goal-unit" class="input unit-input" type="text" value="km" placeholder="unité">
-          <input id="goal-weekly" class="input time-input" type="number" min="0" placeholder="/semaine">
+          <input id="goal-unit" class="input unit-input" type="text" value="étapes" placeholder="unité">
+          <input id="goal-weekly" class="input time-input" type="number" min="0" placeholder="/sem">
           <button class="btn primary" type="submit">+ Ajouter</button>
         </form>
       </div>
 
       <div class="card">
-        <div class="card-head"><h3>🎯 Activités suivies (temps à passer)</h3></div>
+        <div class="card-head"><h3>🎯 Activités suivies</h3></div>
         <form id="activity-form" class="inline-form">
-          <input id="activity-emoji" class="input emoji-input" type="text" maxlength="2" value="📌" placeholder="📌">
+          <input id="activity-emoji" class="input emoji-input" type="text" maxlength="2" value="📌">
           <input id="activity-name" class="input" type="text" placeholder="Ex : Sport, Lecture…" required>
           <input id="activity-minutes" class="input time-input" type="number" min="5" step="5" value="60">
-          <select id="activity-xp" class="input">
-            <option value="1">1 XP/min</option>
-            <option value="2">2 XP/min</option>
-            <option value="3">3 XP/min</option>
-          </select>
+          <select id="activity-xp" class="input"><option value="1">1 XP/min</option><option value="2">2 XP/min</option><option value="3">3 XP/min</option></select>
           <button class="btn primary" type="submit">+ Ajouter</button>
         </form>
-        <p class="muted small">Jours d'activation (pour le planning) :</p>
+        <p class="muted small">Jours d'activation :</p>
         <div id="activity-days" class="chip-row days-row"></div>
         <ul id="activity-manage" class="manage-list"></ul>
       </div>
@@ -165,17 +162,88 @@
         <form id="habit-form" class="inline-form">
           <input id="habit-name" class="input" type="text" placeholder="Ex : Méditer 10 min" required>
           <select id="habit-icon" class="input icon-select"></select>
-          <select id="habit-xp" class="input">
-            <option value="10">10 XP</option>
-            <option value="20">20 XP</option>
-            <option value="30">30 XP</option>
-            <option value="50">50 XP</option>
-          </select>
+          <select id="habit-xp" class="input"><option value="10">10 XP</option><option value="20">20 XP</option><option value="30">30 XP</option><option value="50">50 XP</option></select>
           <button class="btn primary" type="submit">+ Ajouter</button>
         </form>
         <p class="muted small">Jours d'activation :</p>
         <div id="habit-days" class="chip-row days-row"></div>
         <ul id="habit-manage" class="manage-list"></ul>
+      </div>
+    </section>
+
+    <!-- ===================== VIE ===================== -->
+    <section id="tab-life" class="tab">
+      <div class="card">
+        <div class="card-head"><h3>📓 Journal</h3><span id="journal-count" class="badge"></span></div>
+        <p class="muted small" id="journal-prompt"></p>
+        <textarea id="journal-text" class="input journal-area" rows="4" placeholder="Aujourd'hui, je retiens…"></textarea>
+        <div class="btn-row">
+          <button id="journal-save" class="btn primary">💾 Enregistrer (+15 XP)</button>
+          <button id="journal-dice" class="btn ghost">🎲 Autre question</button>
+          <button id="review-btn" class="btn">📋 Bilan de semaine</button>
+        </div>
+        <input id="journal-search" class="input" type="text" placeholder="🔍 Rechercher…" style="margin-top:12px">
+        <ul id="journal-list" class="journal-list"></ul>
+        <p id="journal-empty" class="empty hidden">Aucune entrée. Écris ta première page !</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>💰 Finance</h3><span id="fin-badge" class="badge"></span></div>
+          <div class="fin-summary">
+            <div class="fin-box"><span id="fin-income" class="fin-val plus">0 €</span><small>revenus</small></div>
+            <div class="fin-box"><span id="fin-expense" class="fin-val minus">0 €</span><small>dépenses</small></div>
+            <div class="fin-box"><span id="fin-balance" class="fin-val">0 €</span><small>solde</small></div>
+          </div>
+          <div class="mini-bar" style="margin:10px 0"><div id="fin-budget-fill" class="mini-fill" style="width:0%"></div></div>
+          <p class="muted small" id="fin-budget-label">Budget mensuel : non défini</p>
+          <form id="tx-form" class="inline-form">
+            <select id="tx-type" class="input" style="flex:0 1 108px"><option value="expense">− Dépense</option><option value="income">+ Revenu</option></select>
+            <input id="tx-label" class="input" type="text" placeholder="Ex : Courses, Salaire…" required>
+            <input id="tx-amount" class="input time-input" type="number" min="0" step="0.01" placeholder="€" required>
+            <button class="btn primary" type="submit">+ Ok</button>
+          </form>
+          <ul id="tx-list" class="tx-list"></ul>
+          <p id="tx-empty" class="empty hidden">Aucune transaction ce mois-ci.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>💤 Santé</h3></div>
+          <div class="stack-form">
+            <label class="field"><span>😴 Sommeil de la nuit (heures)</span>
+              <div class="btn-row"><input id="sleep-input" class="input" type="number" min="0" max="16" step="0.5" placeholder="7.5" style="flex:1"><button id="sleep-save" class="btn small primary" type="button">Ok</button></div>
+            </label>
+            <label class="field"><span>⚖️ Poids (kg) — optionnel</span>
+              <div class="btn-row"><input id="weight-input" class="input" type="number" min="20" max="400" step="0.1" placeholder="—" style="flex:1"><button id="weight-save" class="btn small primary" type="button">Ok</button></div>
+            </label>
+          </div>
+          <div id="health-chart" class="mood-chart" style="margin-top:12px"></div>
+          <p class="muted small" id="weight-last"></p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>💭 Mes rêves</h3></div>
+          <form id="dream-form" class="inline-form">
+            <input id="dream-emoji" class="input emoji-input" type="text" maxlength="2" value="✨">
+            <input id="dream-name" class="input" type="text" placeholder="Ex : Voyage au Japon…" required>
+            <input id="dream-date" class="input time-input" type="date">
+            <button class="btn primary" type="submit">+</button>
+          </form>
+          <ul id="dreams-list" class="dream-list"></ul>
+          <p id="dreams-empty" class="empty hidden">Aucun rêve. Ajoute ce qui te fait vibrer !</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>📝 Notes rapides</h3></div>
+          <form id="note-form" class="btn-row">
+            <input id="note-input" class="input" type="text" placeholder="Une idée, une pensée…" style="flex:1" required>
+            <button class="btn primary" type="submit">+</button>
+          </form>
+          <ul id="notes-list" class="manage-list"></ul>
+          <p id="notes-empty" class="empty hidden">Aucune note.</p>
+        </div>
       </div>
     </section>
 
@@ -190,20 +258,21 @@
         <div class="card stat-card"><span id="stat-days" class="stat-value">0</span><span class="stat-label">Jours joués</span></div>
       </div>
       <div class="card">
+        <div class="card-head"><h3>🏆 Badges (<span id="badge-count">0</span>/<span id="badge-total">12</span>)</h3></div>
+        <div id="badges-grid" class="badges-grid"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>🔥 Heatmap d'activité (12 semaines)</h3></div>
+        <div id="heatmap" class="heatmap"></div>
+      </div>
+      <div class="card">
         <div class="card-head"><h3>📊 XP des 14 derniers jours</h3></div>
         <div id="chart" class="chart"></div>
       </div>
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-head"><h3>🧭 Humeur & énergie (7 jours)</h3></div>
-          <div id="mood-chart" class="mood-chart"></div>
-          <p id="mood-empty" class="empty hidden">Fais ton check-in chaque jour pour voir la courbe.</p>
-        </div>
-        <div class="card">
-          <div class="card-head"><h3>⏱️ Temps par activité (7 jours)</h3></div>
-          <ul id="time-breakdown" class="progress-list"></ul>
-          <p id="breakdown-empty" class="empty hidden">Pas encore de temps enregistré.</p>
-        </div>
+      <div class="card">
+        <div class="card-head"><h3>⏱️ Temps par activité (7 jours)</h3></div>
+        <ul id="time-breakdown" class="progress-list"></ul>
+        <p id="breakdown-empty" class="empty hidden">Pas encore de temps enregistré.</p>
       </div>
     </section>
 
@@ -215,20 +284,21 @@
           <button id="ai-advice" class="btn primary">💬 Conseil du jour</button>
           <button id="ai-quests" class="btn">🎲 Propose des quêtes</button>
           <button id="ai-review" class="btn">📈 Bilan de ma semaine</button>
-          <button id="ai-evolve" class="btn">⚙️ Fais évoluer mes objectifs</button>
+          <button id="ai-evolve" class="btn">⚙️ Évolue mes objectifs</button>
           <button id="ai-ask" class="btn">🎓 Apprends à me connaître</button>
+          <button id="ai-portrait" class="btn">🧠 Portrait de ma vie</button>
         </div>
         <div id="ai-output" class="ai-output hidden"></div>
         <div id="ai-loading" class="ai-loading hidden"><span class="spinner"></span> Le coach réfléchit…</div>
       </div>
       <div class="card">
         <div class="card-head"><h3>📓 Ce que le coach a appris de toi</h3></div>
-        <ul id="journal-list" class="journal-list"></ul>
-        <p id="journal-empty" class="empty hidden">Rien pour l'instant. Utilise « Apprends à me connaître » et réponds à ses questions : il s'en souviendra.</p>
+        <ul id="journal-ai-list" class="journal-list"></ul>
+        <p id="journal-ai-empty" class="empty hidden">Utilise « Apprends à me connaître » pour lancer l'apprentissage.</p>
       </div>
     </section>
 
-    <!-- ===================== RÉGLAGES ===================== -->
+    <!-- ===================== PLUS ===================== -->
     <section id="tab-settings" class="tab">
       <div class="card">
         <div class="card-head"><h3>👤 Mon profil joueur</h3></div>
@@ -237,21 +307,20 @@
           <label class="field"><span>Temps disponible par jour</span>
             <select id="profile-time" class="input">
               <option value="30">30 min</option><option value="60">1 h</option>
-              <option value="90">1 h 30</option><option value="120">2 h</option>
-              <option value="180">3 h et +</option>
+              <option value="90">1 h 30</option><option value="120">2 h</option><option value="180">3 h et +</option>
             </select>
           </label>
           <div class="field"><span>Mes domaines prioritaires</span><div id="profile-focus" class="chip-row"></div></div>
-          <button id="profile-save" class="btn primary">💾 Enregistrer le profil</button>
+          <button id="profile-save" class="btn primary">💾 Enregistrer</button>
           <p id="profile-status" class="muted small"></p>
         </div>
       </div>
 
       <div class="card">
         <div class="card-head"><h3>🔑 Mes clés API (bascule auto)</h3></div>
-        <p class="muted small">Ajoute autant de clés que tu veux : si la première échoue (quota, erreur, offre manquante…), l'app passe automatiquement à la suivante. La 1ère de la liste est prioritaire.</p>
+        <p class="muted small">Si la première clé échoue, l'app passe automatiquement à la suivante.</p>
         <ul id="keys-list" class="manage-list"></ul>
-        <p id="keys-empty" class="empty hidden">Aucune clé. Gemini est gratuit : clé sur aistudio.google.com/apikey. ⚠️ Mistral exige une offre activée sur console.mistral.ai/billing.</p>
+        <p id="keys-empty" class="empty hidden">Aucune clé. Gemini est gratuit : aistudio.google.com/apikey</p>
         <form id="key-form" class="stack-form" style="margin-top:12px">
           <label class="field"><span>Fournisseur</span>
             <select id="key-provider" class="input">
@@ -266,7 +335,7 @@
           <label class="field hidden" id="key-custom-field"><span>URL personnalisée</span>
             <input id="key-custom-endpoint" class="input" type="url" placeholder="https://…/v1/chat/completions">
           </label>
-          <label class="field"><span>Modèle</span><input id="key-model" class="input" type="text" placeholder="gemini-2.0-flash…"></label>
+          <label class="field"><span>Modèle</span><input id="key-model" class="input" type="text" placeholder="gemini-3.5-flash-lite…"></label>
           <label class="field"><span>Clé API</span><input id="key-api" class="input" type="password" placeholder="Colle ta clé (reste en local)"></label>
           <div class="btn-row">
             <button class="btn primary" type="submit">+ Ajouter cette clé</button>
@@ -278,8 +347,9 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><h3>💾 Mes données</h3></div>
+        <div class="card-head"><h3>💾 Données & ambiance</h3></div>
         <div class="btn-row">
+          <button id="sound-toggle" class="btn">🎵 Sons : ON</button>
           <button id="export-btn" class="btn primary">⬇️ Exporter</button>
           <button id="import-btn" class="btn">⬆️ Importer</button>
           <button id="sync-btn" class="btn">🔗 Code de sync</button>
@@ -299,24 +369,23 @@
           <button id="onboard-again" class="btn">🧭 Refaire l'onboarding</button>
           <button id="reset-btn" class="btn danger ghost">🗑️ Tout réinitialiser</button>
         </div>
-        <p class="muted small">Version 2.4 — planning, objectifs évolutifs, coach IA, mode hors ligne.</p>
+        <p class="muted small">Version 3.0 — Life OS gamifié : journal, finance, santé, rêves, badges, heatmap, sons.</p>
       </div>
     </section>
   </main>
 
   <nav class="tabbar">
     <button class="tab-btn active" data-tab="today"><span>🏠</span>Jour</button>
-    <button class="tab-btn" data-tab="planning"><span>📅</span>Planning</button>
-    <button class="tab-btn" data-tab="goals"><span>🎯</span>Objectifs</button>
+    <button class="tab-btn" data-tab="planning"><span>📅</span>Semaine</button>
+    <button class="tab-btn" data-tab="goals"><span>🎯</span>Buts</button>
+    <button class="tab-btn" data-tab="life"><span>🧬</span>Vie</button>
     <button class="tab-btn" data-tab="stats"><span>📊</span>Stats</button>
     <button class="tab-btn" data-tab="coach"><span>🤖</span>Coach</button>
     <button class="tab-btn" data-tab="settings"><span>⚙️</span>Plus</button>
   </nav>
 
-  <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <!-- Modal générique -->
   <div id="modal" class="modal hidden">
     <div class="modal-box">
       <h3 id="modal-title"></h3>
@@ -328,7 +397,19 @@
     </div>
   </div>
 
-  <!-- Modal d'évolution des objectifs -->
+  <div id="review-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3>📋 Bilan de ma semaine</h3>
+      <label class="field"><span>Ma note de la semaine</span><div id="review-rating" class="chip-row"></div></label>
+      <label class="field"><span>Ma plus grande victoire 🎉</span><input id="review-win" class="input" type="text" placeholder="…"></label>
+      <label class="field"><span>Ma leçon de la semaine 🧠</span><input id="review-lesson" class="input" type="text" placeholder="…"></label>
+      <div class="btn-row">
+        <button id="review-save" class="btn primary">💾 Enregistrer (+50 XP)</button>
+        <button id="review-cancel" class="btn ghost">Annuler</button>
+      </div>
+    </div>
+  </div>
+
   <div id="evolve-modal" class="modal hidden">
     <div class="modal-box">
       <h3 id="evolve-title">⚙️ Propositions d'évolution</h3>
@@ -340,36 +421,30 @@
     </div>
   </div>
 
-  <!-- Onboarding -->
   <div id="onboarding" class="onboarding hidden">
     <div class="ob-box">
       <div class="ob-head"><span class="logo">⚔️</span><h2>Bienvenue dans LifeQuest</h2></div>
       <div class="ob-dots"><span class="ob-dot active"></span><span class="ob-dot"></span><span class="ob-dot"></span><span class="ob-dot"></span></div>
-
       <div class="ob-step" data-step="0">
         <h3>Comment tu t'appelles, héros ?</h3>
         <input id="ob-name" class="input" type="text" placeholder="Ton prénom" autocomplete="given-name">
       </div>
-
       <div class="ob-step hidden" data-step="1">
         <h3>Qu'est-ce qui compte le plus pour toi ?</h3>
-        <p class="muted small">Choisis tes domaines prioritaires (plusieurs possibles).</p>
+        <p class="muted small">Choisis tes domaines prioritaires.</p>
         <div id="ob-focus" class="chip-row wrap"></div>
       </div>
-
       <div class="ob-step hidden" data-step="2">
         <h3>Combien de temps par jour peux-tu investir ?</h3>
         <p class="muted small">Sois honnête : mieux vaut tenir 30 min/jour que viser 3 h et abandonner.</p>
         <div id="ob-time" class="chip-row wrap"></div>
       </div>
-
       <div class="ob-step hidden" data-step="3">
         <h3>Ton premier grand objectif ?</h3>
-        <input id="ob-goal" class="input" type="text" placeholder="Ex : courir 5 km, lire 12 livres, apprendre l'anglais…">
+        <input id="ob-goal" class="input" type="text" placeholder="Ex : courir 5 km, lire 12 livres…">
         <p class="muted small" style="margin-top:10px">Ton rythme de départ :</p>
         <div id="ob-pace" class="chip-row wrap"></div>
       </div>
-
       <div class="ob-actions">
         <button id="ob-back" class="btn ghost">← Retour</button>
         <button id="ob-next" class="btn primary">Continuer →</button>
@@ -377,7 +452,6 @@
     </div>
   </div>
 
-  <!-- Level-up -->
   <div id="levelup" class="levelup hidden">
     <div class="levelup-box">
       <span class="levelup-glow">✨</span>
