@@ -99,7 +99,7 @@
     else if (tab === "goals") { renderGoals(); renderManage(); }
     else if (tab === "stats") renderStats();
     else if (tab === "coach") renderCoach();
-    else if (tab === "settings") { loadProfileForm(); loadAiForm(); }
+    else if (tab === "settings") { loadProfileForm(); renderKeys(); }
   }
 
   /* ================= Header ================= */
@@ -828,46 +828,81 @@
     "https://api.x.ai/v1/chat/completions": "grok-3-mini"
   };
 
-  function loadAiForm() {
-    const s = state.settings;
-    const knownEndpoint = Object.keys(MODEL_HINTS).includes(s.endpoint);
-    $("#ai-endpoint").value = knownEndpoint ? s.endpoint : (s.endpoint ? "custom" : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
-    $("#ai-custom-endpoint").value = s.customEndpoint || "";
-    $("#ai-model").value = s.model || "";
-    $("#ai-key").value = s.apiKey || "";
-    $("#custom-endpoint-field").classList.toggle("hidden", $("#ai-endpoint").value !== "custom");
+  function maskKey(k) {
+    return k.length > 10 ? `${k.slice(0, 5)}…${k.slice(-4)}` : "•••";
   }
-  $("#ai-endpoint").addEventListener("change", () => {
-    const ep = $("#ai-endpoint").value;
-    $("#custom-endpoint-field").classList.toggle("hidden", ep !== "custom");
-    if (MODEL_HINTS[ep]) $("#ai-model").value = MODEL_HINTS[ep];
+
+  function renderKeys() {
+    const ul = $("#keys-list");
+    ul.innerHTML = "";
+    const keys = state.settings.keys || [];
+    keys.forEach((k, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<div class="meta"><b>${escapeHtml(window.LQAI.providerName(k.endpoint))} · ${escapeHtml(k.model || "?")}</b>
+        <span>${maskKey(k.apiKey || "")} · priorité ${i + 1}</span></div>`;
+      const up = document.createElement("button");
+      up.className = "icon-btn"; up.textContent = "⬆️"; up.title = "Monter en priorité";
+      up.disabled = i === 0;
+      up.addEventListener("click", () => {
+        if (i === 0) return;
+        const arr = state.settings.keys;
+        [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+        save(); renderKeys();
+      });
+      const test = document.createElement("button");
+      test.className = "icon-btn"; test.textContent = "🧪"; test.title = "Tester cette clé";
+      test.addEventListener("click", async () => {
+        test.textContent = "⏳";
+        const r = await window.LQAI.testKey(k.id);
+        test.textContent = "🧪";
+        toast(r.ok ? `✅ ${r.label} : ${r.content}` : `⚠️ ${r.label} : ${r.error}`);
+      });
+      const del = document.createElement("button");
+      del.className = "icon-btn"; del.textContent = "🗑️"; del.title = "Supprimer";
+      del.addEventListener("click", () => {
+        state.settings.keys = state.settings.keys.filter((x) => x.id !== k.id);
+        save(); renderKeys(); renderCoach();
+      });
+      li.appendChild(up); li.appendChild(test); li.appendChild(del);
+      ul.appendChild(li);
+    });
+    $("#keys-empty").classList.toggle("hidden", keys.length > 0);
+  }
+
+  $("#key-provider").addEventListener("change", () => {
+    const ep = $("#key-provider").value;
+    $("#key-custom-field").classList.toggle("hidden", ep !== "custom");
+    if (MODEL_HINTS[ep]) $("#key-model").value = MODEL_HINTS[ep];
   });
-  $("#ai-form").addEventListener("submit", (e) => {
+  $("#key-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    state.settings.endpoint = $("#ai-endpoint").value;
-    state.settings.customEndpoint = $("#ai-custom-endpoint").value.trim();
-    state.settings.model = $("#ai-model").value.trim();
-    state.settings.apiKey = $("#ai-key").value.trim();
+    const provider = $("#key-provider").value;
+    const endpoint = provider === "custom" ? $("#key-custom-endpoint").value.trim() : provider;
+    const model = $("#key-model").value.trim() || MODEL_HINTS[provider] || "";
+    const apiKey = $("#key-api").value.trim();
+    if (!endpoint) { toast("Indique une URL d'API"); return; }
+    if (!apiKey) { toast("Colle ta clé API !"); return; }
+    if (state.settings.keys.some((k) => k.apiKey === apiKey)) { toast("Cette clé est déjà enregistrée"); return; }
+    state.settings.keys.push({ id: S.uid(), endpoint, model, apiKey });
     save();
-    $("#ai-form-status").textContent = "✅ Enregistré sur cet appareil.";
-    renderCoach();
+    $("#key-api").value = "";
+    renderKeys(); renderCoach();
+    $("#keys-status").textContent = `✅ ${window.LQAI.providerName(endpoint)} ajouté${model ? ` (modèle ${model})` : ""}.`;
+    toast("Clé ajoutée ! 🔑");
   });
-  $("#ai-test").addEventListener("click", async () => {
-    $("#ai-form").dispatchEvent(new Event("submit"));
-    $("#ai-form-status").textContent = "⏳ Test en cours…";
-    try {
-      const reply = await window.LQAI.chat("Réponds juste : « Connexion OK ! »");
-      $("#ai-form-status").textContent = `✅ ${reply}`;
-    } catch (err) {
-      $("#ai-form-status").textContent = `⚠️ ${err.message}`;
-    }
+  $("#keys-test").addEventListener("click", async () => {
+    $("#keys-status").textContent = "⏳ Test de la chaîne en cours…";
+    const r = await window.LQAI.testChain();
+    $("#keys-status").textContent = r.ok
+      ? `✅ ${r.content} (via ${r.label})`
+      : `⚠️ ${r.error}`;
   });
-  $("#ai-clear").addEventListener("click", () => {
-    state.settings.apiKey = "";
-    $("#ai-key").value = "";
+  $("#keys-clear").addEventListener("click", () => {
+    if (!confirm("Effacer toutes les clés API enregistrées ?")) return;
+    state.settings.keys = [];
     save();
-    $("#ai-form-status").textContent = "Clé effacée.";
-    renderCoach();
+    renderKeys(); renderCoach();
+    $("#keys-status").textContent = "Toutes les clés ont été effacées.";
   });
 
   /* ================= Données ================= */

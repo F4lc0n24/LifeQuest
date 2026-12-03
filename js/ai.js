@@ -1,4 +1,4 @@
-/* LifeQuest v2 — coach IA : contexte enrichi, objectifs évolutifs, apprentissage */
+/* LifeQuest v2.3 — coach IA multi-clés avec bascule automatique */
 (function () {
   const SYSTEM_PROMPT = `Tu es "Coach", le mentor d'un joueur dans LifeQuest, une app qui gamifie sa vie.
 Tu connais son profil, son humeur, son énergie, ses objectifs et son historique.
@@ -8,15 +8,25 @@ Règles :
 - Adapte tes conseils à ses domaines prioritaires et à son temps disponible.
 - Structure avec des points courts. Pas de markdown lourd.`;
 
-  function config() {
-    const s = window.LQStore.state.settings;
-    const endpoint = s.endpoint === "custom" ? (s.customEndpoint || "").trim() : s.endpoint;
-    return { endpoint: endpoint || "", model: (s.model || "").trim(), apiKey: (s.apiKey || "").trim() };
+  const PROVIDER_NAMES = {
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions": "Gemini",
+    "https://openrouter.ai/api/v1/chat/completions": "OpenRouter",
+    "https://api.x.ai/v1/chat/completions": "Grok",
+    "https://api.mistral.ai/v1/chat/completions": "Mistral",
+    "https://api.openai.com/v1/chat/completions": "OpenAI"
+  };
+
+  function providerName(endpoint) {
+    return PROVIDER_NAMES[endpoint] || (endpoint || "").replace(/^https?:\/\//, "").split("/")[0] || "Perso";
+  }
+
+  function getKeys() {
+    const keys = Array.isArray(window.LQStore.state.settings.keys) ? window.LQStore.state.settings.keys : [];
+    return keys.filter((k) => k && k.endpoint && k.apiKey && k.model);
   }
 
   function isConfigured() {
-    const c = config();
-    return Boolean(c.endpoint && c.apiKey && c.model);
+    return getKeys().length > 0;
   }
 
   function buildContext() {
@@ -59,11 +69,9 @@ Règles :
     ].join("\n\n");
   }
 
-  async function chat(userMessage, opts = {}) {
-    const c = config();
-    if (!c.endpoint || !c.apiKey) throw new Error("Configure ta clé API dans l'onglet Plus.");
+  async function callKey(key, userMessage, opts = {}) {
     const body = {
-      model: c.model,
+      model: key.model,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: `${userMessage}\n\n--- Données du joueur ---\n${buildContext()}` }
@@ -71,19 +79,59 @@ Règles :
       temperature: 0.7
     };
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
-    const res = await fetch(c.endpoint, {
+    const res = await fetch(key.endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${c.apiKey}` },
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key.apiKey}` },
       body: JSON.stringify(body)
     });
     if (!res.ok) {
       const errBody = await res.text().catch(() => "");
-      throw new Error(`Erreur API (${res.status}) : ${errBody.slice(0, 200)}`);
+      throw new Error(`${res.status} — ${errBody.slice(0, 120)}`);
     }
     const data = await res.json();
     const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-    if (!content) throw new Error("Réponse inattendue de l'API.");
+    if (!content) throw new Error("réponse inattendue");
     return content.trim();
+  }
+
+  async function chatRaw(userMessage, opts = {}) {
+    const keys = getKeys();
+    if (!keys.length) throw new Error("Ajoute au moins une clé API dans l'onglet Plus.");
+    const errors = [];
+    for (const k of keys) {
+      try {
+        const content = await callKey(k, userMessage, opts);
+        return { content, label: providerName(k.endpoint), model: k.model };
+      } catch (err) {
+        errors.push(`${providerName(k.endpoint)} (${k.model}) : ${err.message}`);
+      }
+    }
+    throw new Error(`Toutes les clés ont échoué → ${errors.join(" | ")}`);
+  }
+
+  async function chat(userMessage, opts = {}) {
+    const r = await chatRaw(userMessage, opts);
+    return r.content;
+  }
+
+  async function testKey(keyId) {
+    const k = window.LQStore.state.settings.keys.find((x) => x.id === keyId);
+    if (!k) return { ok: false, error: "Clé introuvable" };
+    try {
+      const content = await callKey(k, "Réponds juste : « Connexion OK ! »");
+      return { ok: true, label: providerName(k.endpoint), content };
+    } catch (err) {
+      return { ok: false, label: providerName(k.endpoint), error: err.message };
+    }
+  }
+
+  async function testChain() {
+    try {
+      const r = await chatRaw("Réponds juste : « Connexion OK ! »");
+      return { ok: true, label: r.label, content: r.content };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   }
 
   function parseJsonLoose(text) {
@@ -93,7 +141,7 @@ Règles :
   }
 
   window.LQAI = {
-    isConfigured, chat,
+    isConfigured, chat, chatRaw, testKey, testChain, providerName, getKeys,
 
     advice: () => chat("Donne-moi un conseil de coach pour bien jouer ma journée aujourd'hui, adapté à mon énergie et à mon planning."),
 

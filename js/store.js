@@ -15,7 +15,7 @@
       habits: [],
       goals: [],
       log: {},
-      settings: { endpoint: "", customEndpoint: "", model: "", apiKey: "" }
+      settings: { endpoint: "", customEndpoint: "", model: "", apiKey: "", keys: [] }
     };
   }
 
@@ -30,6 +30,15 @@
     const s = { ...def, ...raw };
     s.profile = { ...def.profile, ...(raw.profile || {}) };
     s.settings = { ...def.settings, ...(raw.settings || {}) };
+    if (!Array.isArray(s.settings.keys)) s.settings.keys = [];
+    if (!s.settings.keys.length && s.settings.apiKey && s.settings.endpoint) {
+      s.settings.keys.push({
+        id: Math.random().toString(36).slice(2, 10),
+        endpoint: s.settings.endpoint === "custom" ? s.settings.customEndpoint : s.settings.endpoint,
+        model: s.settings.model,
+        apiKey: s.settings.apiKey
+      });
+    }
     s.goals = Array.isArray(raw.goals) ? raw.goals : [];
     s.activities = (s.activities || []).map((a) => ({
       ...a,
