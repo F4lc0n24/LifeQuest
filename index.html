@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0e1a">
-  <meta name="description" content="LifeQuest — transforme ta vie en jeu : quêtes, XP, stats et coach IA.">
+  <meta name="theme-color" content="#070a14">
+  <meta name="description" content="LifeQuest — transforme ta vie en jeu : planning, objectifs évolutifs, quêtes, stats et coach IA.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -28,6 +28,7 @@
       </div>
       <span id="xp-text" class="xp-text">0 XP</span>
     </div>
+    <button id="avatar-btn" class="avatar" title="Mon profil">?</button>
   </header>
 
   <main id="main">
@@ -35,96 +36,146 @@
     <section id="tab-today" class="tab active">
       <div class="card hero-card">
         <div class="hero-row">
-          <div>
+          <div class="hero-main">
             <p class="muted" id="today-date"></p>
             <h2 id="greeting">Prêt pour ta quête du jour ?</h2>
+          </div>
+          <div class="day-ring-wrap">
+            <svg class="day-ring" viewBox="0 0 100 100">
+              <circle class="ring-bg" cx="50" cy="50" r="42"/>
+              <circle id="ring-fill" class="ring-fill" cx="50" cy="50" r="42"/>
+            </svg>
+            <div class="ring-center"><span id="ring-pct">0%</span><small>journée</small></div>
           </div>
           <div class="streak-box">
             <span class="streak-flame">🔥</span>
             <span id="streak-value" class="streak-value">0</span>
-            <span class="streak-label">jours</span>
+            <span class="streak-label">jours de suite</span>
           </div>
         </div>
-        <div class="day-progress">
-          <div class="day-progress-bar"><div id="day-fill" class="day-fill" style="width:0%"></div></div>
-          <span id="day-label" class="muted">0 % de la journée accomplie</span>
-        </div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h3>✅ Quêtes du jour</h3>
-          <button class="btn ghost small" data-action="goto" data-tab="quests">Gérer</button>
-        </div>
-        <ul id="habit-list" class="check-list"></ul>
-        <p id="habits-empty" class="empty hidden">Aucune quête. Va dans l'onglet « Quêtes » pour en créer !</p>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h3>⏱️ Minuteur d'activité</h3>
-        </div>
-        <div class="timer-zone">
-          <select id="timer-activity" class="input"></select>
-          <div id="timer-display" class="timer-display">00:00</div>
-          <div class="timer-actions">
-            <button id="timer-toggle" class="btn primary">▶ Démarrer</button>
-            <button id="timer-reset" class="btn ghost">Réinitialiser</button>
+      <div class="grid-2">
+        <div class="col">
+          <div class="card" id="checkin-card">
+            <div class="card-head"><h3>🧭 Check-in du jour</h3><span id="checkin-status" class="badge"></span></div>
+            <p class="muted small">10 secondes : aide ton coach à t'adapter.</p>
+            <div class="checkin-row">
+              <span class="checkin-label">Humeur</span>
+              <div id="checkin-mood" class="chip-row"></div>
+            </div>
+            <div class="checkin-row">
+              <span class="checkin-label">Énergie</span>
+              <div id="checkin-energy" class="chip-row"></div>
+            </div>
           </div>
-          <p class="muted small" id="timer-hint">Choisis une activité, lance le chrono : chaque minute compte pour 1 XP.</p>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h3>🎯 Temps par activité</h3>
+          <div class="card">
+            <div class="card-head">
+              <h3>✅ Quêtes du jour</h3>
+              <button class="btn ghost small" data-action="goto" data-tab="goals">Gérer</button>
+            </div>
+            <ul id="habit-list" class="check-list"></ul>
+            <p id="habits-empty" class="empty hidden">Aucune quête prévue aujourd'hui. Crée-les dans l'onglet 🎯 Objectifs.</p>
+          </div>
         </div>
-        <ul id="activity-progress" class="progress-list"></ul>
-        <p id="activities-empty" class="empty hidden">Aucune activité suivie aujourd'hui.</p>
+
+        <div class="col">
+          <div class="card">
+            <div class="card-head">
+              <h3>⏱️ Minuteur</h3>
+              <button class="btn ghost small" data-action="goto" data-tab="planning">Planning</button>
+            </div>
+            <div class="timer-zone">
+              <select id="timer-activity" class="input"></select>
+              <div id="timer-display" class="timer-display">00:00</div>
+              <div class="timer-actions">
+                <button id="timer-toggle" class="btn primary">▶ Démarrer</button>
+                <button id="timer-reset" class="btn ghost">Réinitialiser</button>
+              </div>
+              <p class="muted small" id="timer-hint">Chaque minute compte pour de l'XP.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>🎯 Temps par activité</h3></div>
+            <ul id="activity-progress" class="progress-list"></ul>
+            <p id="activities-empty" class="empty hidden">Aucune activité prévue aujourd'hui.</p>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- ===================== QUÊTES ===================== -->
-    <section id="tab-quests" class="tab">
+    <!-- ===================== PLANNING ===================== -->
+    <section id="tab-planning" class="tab">
       <div class="card">
         <div class="card-head">
-          <h3>✅ Mes quêtes quotidiennes (cases à cocher)</h3>
+          <h3>📅 Ma semaine</h3>
+          <span id="planning-total" class="badge"></span>
         </div>
+        <p class="muted small">Ta semaine se construit dans l'onglet 🎯 Objectifs : chaque activité et quête a des jours d'activation (lun → dim).</p>
+        <div id="week-grid" class="week-grid"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>⚖️ Charge par jour</h3></div>
+        <div id="load-chart" class="chart"></div>
+      </div>
+    </section>
+
+    <!-- ===================== OBJECTIFS ===================== -->
+    <section id="tab-goals" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h3>🏆 Objectifs évolutifs</h3>
+          <button id="evolve-ai" class="btn small">🤖 Faire évoluer avec l'IA</button>
+        </div>
+        <p class="muted small">Un objectif avance par petits pas. Toutes les 7 jours, LifeQuest (ou l'IA) adapte la difficulté : trop facile → ça monte, trop dur → ça s'allège.</p>
+        <div id="goal-list" class="goal-list"></div>
+        <p id="goals-empty" class="empty hidden">Aucun objectif. Ex : « Courir 5 km », « Lire 3 livres », « Épargner 300 € ».</p>
+        <form id="goal-form" class="inline-form">
+          <input id="goal-emoji" class="input emoji-input" type="text" maxlength="2" value="🏆" placeholder="🏆">
+          <input id="goal-name" class="input" type="text" placeholder="Nouvel objectif…" required>
+          <input id="goal-target" class="input time-input" type="number" min="1" placeholder="Cible" required>
+          <input id="goal-unit" class="input unit-input" type="text" value="km" placeholder="unité">
+          <input id="goal-weekly" class="input time-input" type="number" min="0" placeholder="/semaine">
+          <button class="btn primary" type="submit">+ Ajouter</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>🎯 Activités suivies (temps à passer)</h3></div>
+        <form id="activity-form" class="inline-form">
+          <input id="activity-emoji" class="input emoji-input" type="text" maxlength="2" value="📌" placeholder="📌">
+          <input id="activity-name" class="input" type="text" placeholder="Ex : Sport, Lecture…" required>
+          <input id="activity-minutes" class="input time-input" type="number" min="5" step="5" value="60">
+          <select id="activity-xp" class="input">
+            <option value="1">1 XP/min</option>
+            <option value="2">2 XP/min</option>
+            <option value="3">3 XP/min</option>
+          </select>
+          <button class="btn primary" type="submit">+ Ajouter</button>
+        </form>
+        <p class="muted small">Jours d'activation (pour le planning) :</p>
+        <div id="activity-days" class="chip-row days-row"></div>
+        <ul id="activity-manage" class="manage-list"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>✅ Quêtes quotidiennes</h3></div>
         <form id="habit-form" class="inline-form">
           <input id="habit-name" class="input" type="text" placeholder="Ex : Méditer 10 min" required>
           <select id="habit-icon" class="input icon-select"></select>
-          <select id="habit-days" class="input">
-            <option value="all">Tous les jours</option>
-            <option value="week">Lun → Ven</option>
-            <option value="weekend">Week-end</option>
-          </select>
           <select id="habit-xp" class="input">
             <option value="10">10 XP</option>
             <option value="20">20 XP</option>
             <option value="30">30 XP</option>
-            <option value="50">50 XP (difficile)</option>
+            <option value="50">50 XP</option>
           </select>
           <button class="btn primary" type="submit">+ Ajouter</button>
         </form>
+        <p class="muted small">Jours d'activation :</p>
+        <div id="habit-days" class="chip-row days-row"></div>
         <ul id="habit-manage" class="manage-list"></ul>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h3>🎯 Mes activités suivies (temps à passer)</h3>
-        </div>
-        <form id="activity-form" class="inline-form">
-          <input id="activity-name" class="input" type="text" placeholder="Ex : Sport, Lecture, Code…" required>
-          <input id="activity-emoji" class="input emoji-input" type="text" maxlength="2" value="📌" placeholder="📌">
-          <input id="activity-minutes" class="input time-input" type="number" min="5" step="5" value="60" placeholder="min">
-          <select id="activity-xp" class="input">
-            <option value="1">1 XP / min</option>
-            <option value="2">2 XP / min</option>
-            <option value="3">3 XP / min (intense)</option>
-          </select>
-          <button class="btn primary" type="submit">+ Ajouter</button>
-        </form>
-        <ul id="activity-manage" class="manage-list"></ul>
       </div>
     </section>
 
@@ -138,69 +189,82 @@
         <div class="card stat-card"><span id="stat-minutes" class="stat-value">0</span><span class="stat-label">Minutes gagnées</span></div>
         <div class="card stat-card"><span id="stat-days" class="stat-value">0</span><span class="stat-label">Jours joués</span></div>
       </div>
-
       <div class="card">
         <div class="card-head"><h3>📊 XP des 14 derniers jours</h3></div>
         <div id="chart" class="chart"></div>
       </div>
-
-      <div class="card">
-        <div class="card-head"><h3>🏆 Répartition du temps (7 jours)</h3></div>
-        <ul id="time-breakdown" class="progress-list"></ul>
-        <p id="breakdown-empty" class="empty hidden">Pas encore de temps enregistré cette semaine.</p>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>🧭 Humeur & énergie (7 jours)</h3></div>
+          <div id="mood-chart" class="mood-chart"></div>
+          <p id="mood-empty" class="empty hidden">Fais ton check-in chaque jour pour voir la courbe.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>⏱️ Temps par activité (7 jours)</h3></div>
+          <ul id="time-breakdown" class="progress-list"></ul>
+          <p id="breakdown-empty" class="empty hidden">Pas encore de temps enregistré.</p>
+        </div>
       </div>
     </section>
 
-    <!-- ===================== COACH IA ===================== -->
+    <!-- ===================== COACH ===================== -->
     <section id="tab-coach" class="tab">
       <div class="card">
-        <div class="card-head"><h3>🤖 Coach IA</h3></div>
-        <p class="muted small">
-          L'app marche parfaitement <strong>sans IA</strong>. Si tu ajoutes une clé API
-          (Mistral, OpenAI ou compatible), le coach analyse tes stats et te propose des
-          conseils et de nouvelles quêtes. Ta clé reste <strong>uniquement sur ton appareil</strong>.
-        </p>
-        <div id="ai-status" class="ai-status"></div>
+        <div class="card-head"><h3>🤖 Coach IA</h3><span id="ai-status"></span></div>
         <div class="btn-row">
           <button id="ai-advice" class="btn primary">💬 Conseil du jour</button>
-          <button id="ai-quests" class="btn">🎲 Propose-moi des quêtes</button>
+          <button id="ai-quests" class="btn">🎲 Propose des quêtes</button>
           <button id="ai-review" class="btn">📈 Bilan de ma semaine</button>
+          <button id="ai-evolve" class="btn">⚙️ Fais évoluer mes objectifs</button>
+          <button id="ai-ask" class="btn">🎓 Apprends à me connaître</button>
         </div>
         <div id="ai-output" class="ai-output hidden"></div>
-        <div id="ai-loading" class="ai-loading hidden">
-          <span class="spinner"></span> Le coach réfléchit…
-        </div>
+        <div id="ai-loading" class="ai-loading hidden"><span class="spinner"></span> Le coach réfléchit…</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>📓 Ce que le coach a appris de toi</h3></div>
+        <ul id="journal-list" class="journal-list"></ul>
+        <p id="journal-empty" class="empty hidden">Rien pour l'instant. Utilise « Apprends à me connaître » et réponds à ses questions : il s'en souviendra.</p>
       </div>
     </section>
 
     <!-- ===================== RÉGLAGES ===================== -->
     <section id="tab-settings" class="tab">
       <div class="card">
+        <div class="card-head"><h3>👤 Mon profil joueur</h3></div>
+        <div class="stack-form">
+          <label class="field"><span>Prénom</span><input id="profile-name" class="input" type="text" placeholder="Ton prénom"></label>
+          <label class="field"><span>Temps disponible par jour</span>
+            <select id="profile-time" class="input">
+              <option value="30">30 min</option><option value="60">1 h</option>
+              <option value="90">1 h 30</option><option value="120">2 h</option>
+              <option value="180">3 h et +</option>
+            </select>
+          </label>
+          <div class="field"><span>Mes domaines prioritaires</span><div id="profile-focus" class="chip-row"></div></div>
+          <button id="profile-save" class="btn primary">💾 Enregistrer le profil</button>
+          <p id="profile-status" class="muted small"></p>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-head"><h3>🔑 Clé API du coach IA (optionnel)</h3></div>
         <form id="ai-form" class="stack-form">
-          <label class="field">
-            <span>Fournisseur / endpoint</span>
+          <label class="field"><span>Fournisseur</span>
             <select id="ai-endpoint" class="input">
               <option value="https://api.mistral.ai/v1/chat/completions">Mistral AI</option>
               <option value="https://api.openai.com/v1/chat/completions">OpenAI</option>
               <option value="custom">Autre (compatible OpenAI)…</option>
             </select>
           </label>
-          <label class="field hidden" id="custom-endpoint-field">
-            <span>URL personnalisée</span>
+          <label class="field hidden" id="custom-endpoint-field"><span>URL personnalisée</span>
             <input id="ai-custom-endpoint" class="input" type="url" placeholder="https://…/v1/chat/completions">
           </label>
-          <label class="field">
-            <span>Modèle</span>
-            <input id="ai-model" class="input" type="text" placeholder="mistral-small-latest / gpt-4o-mini…">
-          </label>
-          <label class="field">
-            <span>Clé API</span>
-            <input id="ai-key" class="input" type="password" placeholder="Colle ta clé ici (reste en local)">
-          </label>
+          <label class="field"><span>Modèle</span><input id="ai-model" class="input" type="text" placeholder="mistral-small-latest / gpt-4o-mini…"></label>
+          <label class="field"><span>Clé API</span><input id="ai-key" class="input" type="password" placeholder="Colle ta clé (reste en local)"></label>
           <div class="btn-row">
             <button class="btn primary" type="submit">💾 Enregistrer</button>
-            <button id="ai-test" class="btn ghost" type="button">Tester la connexion</button>
+            <button id="ai-test" class="btn ghost" type="button">Tester</button>
             <button id="ai-clear" class="btn danger ghost" type="button">Effacer la clé</button>
           </div>
           <p id="ai-form-status" class="muted small"></p>
@@ -209,41 +273,44 @@
 
       <div class="card">
         <div class="card-head"><h3>💾 Mes données</h3></div>
-        <p class="muted small">Tout est stocké sur ton appareil. Exporte un fichier pour sauvegarder ou transférer vers un autre appareil (PC ↔ mobile).</p>
         <div class="btn-row">
-          <button id="export-btn" class="btn primary">⬇️ Exporter (.json)</button>
+          <button id="export-btn" class="btn primary">⬇️ Exporter</button>
           <button id="import-btn" class="btn">⬆️ Importer</button>
           <button id="sync-btn" class="btn">🔗 Code de sync</button>
           <input id="import-file" type="file" accept=".json" class="hidden">
         </div>
-        <p id="data-status" class="muted small"></p>
-        <label class="field" style="margin-top:12px">
-          <span>Coller un code de sync reçu d'un autre appareil</span>
+        <label class="field" style="margin-top:12px"><span>Coller un code de sync</span>
           <input id="sync-code-input" class="input" type="text" placeholder="Colle le code ici…">
         </label>
-        <div class="btn-row"><button id="sync-paste" class="btn ghost">🔗 Appliquer le code collé</button></div>
+        <div class="btn-row"><button id="sync-paste" class="btn ghost">🔗 Appliquer</button></div>
+        <p id="data-status" class="muted small"></p>
       </div>
 
       <div class="card">
         <div class="card-head"><h3>⚙️ Divers</h3></div>
         <div class="btn-row">
           <button id="install-btn" class="btn primary hidden">📲 Installer l'app</button>
+          <button id="onboard-again" class="btn">🧭 Refaire l'onboarding</button>
           <button id="reset-btn" class="btn danger ghost">🗑️ Tout réinitialiser</button>
         </div>
-        <p class="muted small">Version 1.0 — LifeQuest fonctionne hors ligne une fois installée.</p>
+        <p class="muted small">Version 2.0 — planning, objectifs évolutifs, coach IA, mode hors ligne.</p>
       </div>
     </section>
   </main>
 
   <nav class="tabbar">
-    <button class="tab-btn active" data-tab="today"><span>🏠</span>Aujourd'hui</button>
-    <button class="tab-btn" data-tab="quests"><span>📜</span>Quêtes</button>
+    <button class="tab-btn active" data-tab="today"><span>🏠</span>Jour</button>
+    <button class="tab-btn" data-tab="planning"><span>📅</span>Planning</button>
+    <button class="tab-btn" data-tab="goals"><span>🎯</span>Objectifs</button>
     <button class="tab-btn" data-tab="stats"><span>📊</span>Stats</button>
     <button class="tab-btn" data-tab="coach"><span>🤖</span>Coach</button>
-    <button class="tab-btn" data-tab="settings"><span>⚙️</span>Réglages</button>
+    <button class="tab-btn" data-tab="settings"><span>⚙️</span>Plus</button>
   </nav>
 
+  <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
+
+  <!-- Modal générique -->
   <div id="modal" class="modal hidden">
     <div class="modal-box">
       <h3 id="modal-title"></h3>
@@ -252,6 +319,65 @@
         <button id="modal-copy" class="btn primary">📋 Copier</button>
         <button id="modal-close" class="btn ghost">Fermer</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal d'évolution des objectifs -->
+  <div id="evolve-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="evolve-title">⚙️ Propositions d'évolution</h3>
+      <div id="evolve-list" class="evolve-list"></div>
+      <div class="btn-row">
+        <button id="evolve-apply" class="btn primary">✅ Appliquer</button>
+        <button id="evolve-cancel" class="btn ghost">Ignorer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Onboarding -->
+  <div id="onboarding" class="onboarding hidden">
+    <div class="ob-box">
+      <div class="ob-head"><span class="logo">⚔️</span><h2>Bienvenue dans LifeQuest</h2></div>
+      <div class="ob-dots"><span class="ob-dot active"></span><span class="ob-dot"></span><span class="ob-dot"></span><span class="ob-dot"></span></div>
+
+      <div class="ob-step" data-step="0">
+        <h3>Comment tu t'appelles, héros ?</h3>
+        <input id="ob-name" class="input" type="text" placeholder="Ton prénom" autocomplete="given-name">
+      </div>
+
+      <div class="ob-step hidden" data-step="1">
+        <h3>Qu'est-ce qui compte le plus pour toi ?</h3>
+        <p class="muted small">Choisis tes domaines prioritaires (plusieurs possibles).</p>
+        <div id="ob-focus" class="chip-row wrap"></div>
+      </div>
+
+      <div class="ob-step hidden" data-step="2">
+        <h3>Combien de temps par jour peux-tu investir ?</h3>
+        <p class="muted small">Sois honnête : mieux vaut tenir 30 min/jour que viser 3 h et abandonner.</p>
+        <div id="ob-time" class="chip-row wrap"></div>
+      </div>
+
+      <div class="ob-step hidden" data-step="3">
+        <h3>Ton premier grand objectif ?</h3>
+        <input id="ob-goal" class="input" type="text" placeholder="Ex : courir 5 km, lire 12 livres, apprendre l'anglais…">
+        <p class="muted small" style="margin-top:10px">Ton rythme de départ :</p>
+        <div id="ob-pace" class="chip-row wrap"></div>
+      </div>
+
+      <div class="ob-actions">
+        <button id="ob-back" class="btn ghost">← Retour</button>
+        <button id="ob-next" class="btn primary">Continuer →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level-up -->
+  <div id="levelup" class="levelup hidden">
+    <div class="levelup-box">
+      <span class="levelup-glow">✨</span>
+      <h2>NIVEAU <span id="levelup-num">2</span> !</h2>
+      <p>Tu montes en puissance. Continue, héros.</p>
+      <button id="levelup-close" class="btn primary">Continuer ⚡</button>
     </div>
   </div>
 

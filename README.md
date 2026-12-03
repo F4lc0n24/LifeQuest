@@ -1,86 +1,76 @@
-# ⚔️ LifeQuest — Ta vie, en jeu
+# ⚔️ LifeQuest v2 — Ta vie, en jeu
 
 Application web **PWA** (PC + mobile) qui transforme ta vie en jeu vidéo :
-quêtes quotidiennes, minuteur d'activités, XP, niveaux, séries 🔥, stats —
-et un **coach IA optionnel** branché sur ta propre clé API.
+planning hebdomadaire, **objectifs évolutifs**, quêtes quotidiennes, minuteur,
+XP, niveaux, séries 🔥, check-in humeur/énergie — et un **coach IA** qui apprend
+à te connaître et adapte la difficulté tout seul.
 
 100 % local : aucune inscription, aucun serveur, tes données restent sur ton appareil.
 
 ---
 
-## ✨ Fonctionnalités
+## ✨ Nouveautés v2
 
-- **Quêtes quotidiennes** : tes habitudes en cases à cocher, chacune rapporte des XP (10 à 50 selon la difficulté).
-- **Activités suivies** : découpe ta journée en activités avec un **temps à passer** (ex. Sport 45 min, Lecture 30 min). Un minuteur enregistre ton temps réel.
-- **Progression de jeu** : XP, niveaux (barre en haut), série de jours 🔥, pourcentage de la journée accomplie.
-- **Stats** : XP des 14 derniers jours, total, répartition du temps par activité sur 7 jours.
-- **Coach IA (optionnel)** : conseil du jour, suggestions de quêtes, bilan de semaine — fonctionne avec **Mistral AI**, **OpenAI** ou n'endpoint compatible OpenAI.
-- **Hors ligne** : une fois installée, l'app marche sans connexion (service worker).
+- 🧭 **Onboarding** : 4 questions au premier lancement (prénom, domaines prioritaires, temps dispo, premier objectif) → l'app génère tes quêtes de départ.
+- 📅 **Planning hebdomadaire** : chaque activité et quête a ses **jours d'activation** ; vue semaine avec charge par jour.
+- 🏆 **Objectifs évolutifs** : progrès par petits pas, et **toutes les 7 jours la difficulté s'ajuste** (règles auto, ou propositions de l'IA que tu valides).
+- 🧭 **Check-in quotidien** : humeur + énergie en 10 secondes (+5 XP) — le coach s'y adapte.
+- 🎓 **Apprentissage** : le coach te pose des questions, garde tes réponses en mémoire et les réutilise.
+- 🌟 **Journée parfaite** : tout coché + tout le temps fait = +50 XP bonus.
+- ✨ **Design pro** : anneau de progression, animations de level-up, thème néon raffiné, layout desktop 2 colonnes.
 
-## 🚀 Lancer l'app
+## 🗺️ Les 6 onglets
 
-Aucun build nécessaire. Depuis le dossier :
+| Onglet | Contenu |
+|---|---|
+| 🏠 Jour | Anneau de progression, check-in, quêtes, minuteur, temps par activité |
+| 📅 Planning | Semaine type (7 jours) + charge par jour |
+| 🎯 Objectifs | Objectifs évolutifs, activités avec jours, quêtes avec jours |
+| 📊 Stats | XP, niveaux, série, humeur/énergie sur 7 jours, répartition du temps |
+| 🤖 Coach | Conseil, quêtes suggérées, bilan, évolution IA, questions perso |
+| ⚙️ Plus | Profil, clé API, export/import/sync, installation |
+
+## 🚀 En ligne
+
+L'app est publiée via **GitHub Pages** : ouvre le site, puis installe-la
+(« Ajouter à l'écran d'accueil » sur mobile, icône d'installation sur PC).
+Hors ligne une fois installée (service worker).
+
+## 🚀 Lancer en local (dev)
 
 ```bash
-# Option 1 — Python
 python3 -m http.server 8080
-
-# Option 2 — Node
-npx serve .
+# ou : npx serve .
 ```
 
-Puis ouvrir **http://localhost:8080** sur ton PC.
+Puis http://localhost:8080
 
-### 📲 Installer sur mobile (et PC)
+## 🤖 Activer le coach IA (optionnel)
 
-1. Sers l'app sur le réseau local : `python3 -m http.server 8080 --bind 0.0.0.0`
-2. Sur ton téléphone, ouvre `http://<IP-de-ton-PC>:8080` (même Wi-Fi).
-3. **Android (Chrome)** : menu ⋮ → *Ajouter à l'écran d'accueil*. Le bouton « 📲 Installer » apparaît aussi dans Réglages.
-4. **iPhone (Safari)** : bouton Partager → *Sur l'écran d'accueil*.
-5. **PC (Chrome/Edge)** : icône d'installation dans la barre d'adresse.
+Onglet ⚙️ Plus → Fournisseur (Mistral, OpenAI, ou endpoint compatible OpenAI),
+modèle, clé API → Enregistrer → Tester. La clé ne quitte jamais ton appareil.
 
-> En production, héberge le dossier sur n'importe quel hébergeur statique
-> (GitHub Pages, Netlify, Cloudflare Pages…) pour un accès permanent en HTTPS —
-> obligatoire pour l'installation PWA hors localhost.
+Fonctions IA : conseil du jour, suggestions de quêtes, bilan de semaine,
+**évolution des objectifs** (propositions JSON validées par toi), et
+**« Apprends à me connaître »** (questions/réponses mémorisées).
+Sans IA : tout fonctionne, avec calibration automatique par règles.
 
-## 🤖 Activer le coach IA
+## 💾 Données & sync
 
-1. Dans **Réglages → Clé API** : choisis le fournisseur (Mistral, OpenAI, ou personnalisé compatible OpenAI).
-2. Mets le **modèle** (ex. `mistral-small-latest`, `gpt-4o-mini`).
-3. Colle ta **clé API** → 💾 Enregistrer → **Tester la connexion**.
-
-Ta clé est stockée uniquement dans le `localStorage` de ton navigateur, jamais envoyée ailleurs que vers l'API choisie. Tu peux l'effacer à tout moment.
-
-## 💾 Données & synchronisation PC ↔ mobile
-
-Tout est stocké localement (aucun serveur). Trois façons de transférer :
-
-- **Export/Import JSON** : Réglages → Exporter, envoie le fichier (mail, cloud…), puis Importer sur l'autre appareil.
-- **Code de synchronisation** : Réglages → « 🔗 Code de sync » sur l'appareil A, copie le code, colle-le sur l'appareil B → « Appliquer le code collé ».
-- L'app **remplace** les données de l'appareil B par celles du code : fais un export avant, par prudence.
-
-> Une sync automatique P2P sans aucun serveur n'est pas techniquement possible
-> dans un navigateur (WebRTC exige un serveur de signalisation). Si tu veux une
-> vraie sync automatique plus tard, l'option la plus simple est d'héberger un
-> petit serveur ou d'utiliser un backend temps réel.
+Tout est local. Réglages → Export/Import JSON, ou « 🔗 Code de sync »
+(code à copier-coller entre appareils).
 
 ## 🗂️ Structure
 
 ```
 lifequest/
-├── index.html            # Interface (5 onglets)
+├── index.html            # Interface (6 onglets + onboarding + overlays)
 ├── manifest.webmanifest  # Manifest PWA
-├── sw.js                 # Service worker (hors ligne)
-├── css/style.css         # Thème sombre "jeu vidéo"
+├── sw.js                 # Service worker (hors ligne, cache v2)
+├── css/style.css         # Thème néon, responsive, animations
 ├── js/
-│   ├── store.js          # État, XP/niveaux/série, export/import, code de sync
-│   ├── ai.js             # Coach IA (Mistral / OpenAI / compatible)
-│   └── app.js            # UI, minuteur, stats, réglages
-└── icons/                # Icônes PWA (SVG + PNG 192/512)
+│   ├── store.js          # État, migration v1→v2, XP/niveaux, objectifs, planning
+│   ├── ai.js             # Coach IA : contexte enrichi, évolution, apprentissage
+│   └── app.js            # UI, wizard, timer, stats, évolutions
+└── icons/
 ```
-
-## 🛠️ Personnaliser
-
-- **XP et niveaux** : `levelInfo()` dans `js/store.js` (premier niveau = 100 XP, +25 % par niveau).
-- **Icônes de quêtes** : liste `HABIT_ICONS` dans `js/app.js`.
-- **Prompt du coach** : `SYSTEM_PROMPT` dans `js/ai.js`.

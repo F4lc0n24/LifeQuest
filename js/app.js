@@ -1,12 +1,85 @@
-/* LifeQuest — application principale */
+/* LifeQuest v2 — application principale */
 (function () {
-  const { state, save, dayLog, todayKey, addXp, levelInfo, streak } = window.LQStore;
+  const S = window.LQStore;
+  const { state, save, dayLog, todayKey, levelInfo, streak, scheduledToday } = S;
   const $ = (sel) => document.querySelector(sel);
-  const HABIT_ICONS = ["🧘", "🏃", "📚", "💧", "🛏️", "🥗", "🧹", "💪", "🎸", "✍️", "🧠", "☀️", "🚭", "📵", "🙏"];
+  const HABIT_ICONS = ["🧘", "🏃", "📚", "💧", "🛏️", "🥗", "🧹", "💪", "🎸", "✍️", "🧠", "☀️", "📵", "🙏", "💰"];
+  const FOCUS_AREAS = ["Sport", "Santé", "Travail", "Études", "Créativité", "Relations", "Argent", "Mental", "Sommeil", "Apprentissage", "Spiritualité", "Organisation"];
+  const DAY_LABELS = ["D", "L", "M", "M", "J", "V", "S"];
+  const DAY_NAMES = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+  const TEMPLATES = {
+    Sport: { habits: [["🏃", "Bouger 30 min", 20]], activities: [["🏃", "Sport", 30, 2]] },
+    Santé: { habits: [["💧", "Boire 2 L d'eau", 10]], activities: [["🥗", "Cuisine saine", 20, 1]] },
+    Travail: { habits: [], activities: [["💻", "Travail focus", 90, 2]] },
+    Études: { habits: [], activities: [["📚", "Révisions", 60, 2]] },
+    Créativité: { habits: [["✍️", "Créer 20 min", 10]], activities: [] },
+    Relations: { habits: [["💬", "Contact avec un proche", 10]], activities: [] },
+    Argent: { habits: [["💰", "Suivre mes dépenses", 10]], activities: [] },
+    Mental: { habits: [["🧘", "Méditer 10 min", 10]], activities: [] },
+    Sommeil: { habits: [["🛏️", "Écran off avant 23 h", 20]], activities: [] },
+    Apprentissage: { habits: [["📚", "Lire 15 min", 10]], activities: [["📖", "Apprentissage", 30, 1]] },
+    Spiritualité: { habits: [["🙏", "Moment calme", 10]], activities: [] },
+    Organisation: { habits: [["☀️", "Planifier ma journée", 10]], activities: [] }
+  };
+  const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
   let timer = { activityId: null, start: null, interval: null, elapsed: 0 };
   let deferredInstall = null;
+  let selectedActivityDays = [...ALL_DAYS];
+  let selectedHabitDays = [...ALL_DAYS];
+  let obStep = 0;
+  let obData = { name: "", focus: [], time: 60, goal: "", pace: "équilibré" };
 
-  /* ---------- Navigation ---------- */
+  /* ================= Utilitaires ================= */
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = String(str);
+    return div.innerHTML;
+  }
+
+  let toastTimer = null;
+  function toast(msg, cls = "") {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.className = `toast ${cls}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+  }
+
+  function gainXp(amount) {
+    const newLevel = S.addXp(amount);
+    renderHeader();
+    if (newLevel) showLevelUp(newLevel);
+  }
+
+  function showLevelUp(level) {
+    $("#levelup-num").textContent = level;
+    $("#levelup").classList.remove("hidden");
+  }
+  $("#levelup-close").addEventListener("click", () => $("#levelup").classList.add("hidden"));
+
+  function makeChips(container, items, values, selected, onSelect, cls = "") {
+    container.innerHTML = "";
+    items.forEach((label, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `chip ${cls}`;
+      b.textContent = label;
+      if (selected.includes(values[i])) b.classList.add("active");
+      b.addEventListener("click", () => {
+        b.classList.toggle("active");
+        onSelect(values[i], b.classList.contains("active"));
+      });
+      container.appendChild(b);
+    });
+  }
+
+  function toggleInArray(arr, value, on) {
+    const i = arr.indexOf(value);
+    if (on && i === -1) arr.push(value);
+    if (!on && i !== -1) arr.splice(i, 1);
+  }
+
+  /* ================= Navigation ================= */
   function goto(tab) {
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${tab}`));
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
@@ -18,39 +91,142 @@
     const t = e.target.closest("[data-action='goto']");
     if (t) goto(t.dataset.tab);
   });
+  $("#avatar-btn").addEventListener("click", () => goto("settings"));
 
-  /* ---------- Toast ---------- */
-  let toastTimer = null;
-  function toast(msg, cls = "") {
-    const el = $("#toast");
-    el.textContent = msg;
-    el.className = `toast ${cls}`;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+  function render(tab) {
+    if (tab === "today") { renderHeader(); renderToday(); }
+    else if (tab === "planning") renderPlanning();
+    else if (tab === "goals") { renderGoals(); renderManage(); }
+    else if (tab === "stats") renderStats();
+    else if (tab === "coach") renderCoach();
+    else if (tab === "settings") { loadProfileForm(); loadAiForm(); }
   }
 
-  /* ---------- Header ---------- */
+  /* ================= Header ================= */
   function renderHeader() {
     const info = levelInfo();
     $("#level-label").textContent = `Niveau ${info.level}`;
     $("#xp-fill").style.width = `${info.pct}%`;
     $("#xp-text").textContent = `${state.xp} XP — ${info.into}/${info.need}`;
+    $("#avatar-btn").textContent = (state.profile.name || "?").trim().charAt(0).toUpperCase() || "?";
   }
 
-  /* ---------- Aujourd'hui ---------- */
-  function scheduleOf(h) {
-    const day = new Date().getDay();
-    if (h.schedule === "week") return day >= 1 && day <= 5;
-    if (h.schedule === "weekend") return day === 0 || day === 6;
-    return true;
+  /* ================= Onboarding ================= */
+  function startOnboarding() {
+    obStep = 0;
+    obData = { name: "", focus: [], time: 60, goal: "", pace: "équilibré" };
+    makeChips($("#ob-focus"), FOCUS_AREAS, FOCUS_AREAS, [], (v, on) => toggleInArray(obData.focus, v, on));
+    makeChips($("#ob-time"), ["30 min", "1 h", "1 h 30", "2 h", "3 h +"], [30, 60, 90, 120, 180], [60], (v) => { obData.time = v; });
+    makeChips($("#ob-pace"), ["😌 Détendu", "⚖️ Équilibré", "🔥 Intense"], ["détendu", "équilibré", "intense"], ["équilibré"], (v) => { obData.pace = v; });
+    $("#ob-name").value = "";
+    $("#ob-goal").value = "";
+    showObStep(0);
+    $("#onboarding").classList.remove("hidden");
   }
 
+  function showObStep(i) {
+    obStep = i;
+    document.querySelectorAll(".ob-step").forEach((s) => s.classList.toggle("hidden", Number(s.dataset.step) !== i));
+    document.querySelectorAll(".ob-dot").forEach((d, di) => d.classList.toggle("active", di <= i));
+    $("#ob-back").style.visibility = i === 0 ? "hidden" : "visible";
+    $("#ob-next").textContent = i === 3 ? "🚀 Commencer l'aventure" : "Continuer →";
+  }
+
+  $("#ob-next").addEventListener("click", () => {
+    if (obStep === 0) {
+      obData.name = $("#ob-name").value.trim();
+      if (!obData.name) { toast("Dis-moi ton prénom !"); return; }
+      showObStep(1);
+    } else if (obStep === 1) {
+      if (!obData.focus.length) { toast("Choisis au moins un domaine"); return; }
+      showObStep(2);
+    } else if (obStep === 2) {
+      showObStep(3);
+    } else {
+      obData.goal = $("#ob-goal").value.trim();
+      finishOnboarding();
+    }
+  });
+  $("#ob-back").addEventListener("click", () => showObStep(Math.max(0, obStep - 1)));
+
+  function finishOnboarding() {
+    state.profile.name = obData.name;
+    state.profile.focusAreas = obData.focus;
+    state.profile.timePerDay = obData.time;
+    state.profile.pace = obData.pace;
+    state.profile.onboarded = true;
+
+    obData.focus.slice(0, 4).forEach((area) => {
+      (TEMPLATES[area]?.habits || []).forEach(([icon, name, xp]) => {
+        if (!state.habits.some((h) => h.name === name)) {
+          state.habits.push({ id: S.uid(), name, icon, days: [...ALL_DAYS], xp });
+        }
+      });
+      (TEMPLATES[area]?.activities || []).forEach(([emoji, name, min, xpm]) => {
+        if (!state.activities.some((a) => a.name === name)) {
+          state.activities.push({ id: S.uid(), name, emoji, dailyMinutes: min, xpPerMinute: xpm, days: [...ALL_DAYS], lastAdjust: null });
+        }
+      });
+    });
+
+    if (obData.goal) {
+      state.goals.push({
+        id: S.uid(), emoji: "🏆", title: obData.goal,
+        targetValue: 10, unit: "étapes", currentValue: 0,
+        weeklyTarget: 2, deadline: "", why: "",
+        history: [], lastAdjust: null
+      });
+    }
+    save();
+    $("#onboarding").classList.add("hidden");
+    renderAll();
+    toast(`Bienvenue dans le jeu, ${obData.name} ! ⚔️`, "xp");
+  }
+
+  $("#onboard-again").addEventListener("click", startOnboarding);
+
+  /* ================= Aujourd'hui ================= */
   function renderToday() {
     const d = new Date();
     $("#today-date").textContent = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-    const log = dayLog();
+    const hour = d.getHours();
+    const part = hour < 12 ? "Bon matin" : hour < 18 ? "Bel après-midi" : "Bonne soirée";
+    $("#greeting").textContent = `${part}, ${state.profile.name || "héros"} !`;
 
-    const habits = state.habits.filter(scheduleOf);
+    const planned = S.plannedMinutesForDay(d);
+    const done = S.doneMinutesForDay(d);
+    const pct = planned ? Math.min(100, Math.round((done / planned) * 100)) : 0;
+    $("#ring-fill").style.strokeDashoffset = 264 - (264 * pct) / 100;
+    $("#ring-pct").textContent = `${pct}%`;
+    $("#streak-value").textContent = streak();
+
+    renderCheckin();
+    renderHabitList();
+    renderTimerSelect();
+    renderActivityProgress();
+  }
+
+  function renderCheckin() {
+    const log = dayLog();
+    const moods = ["😞", "😕", "😐", "🙂", "😄"];
+    const energies = ["🪫", "🔋", "🔋", "⚡", "🚀"];
+    makeChips($("#checkin-mood"), moods, [0, 1, 2, 3, 4], log.mood != null ? [log.mood] : [], (v) => setCheckin("mood", v), "big");
+    makeChips($("#checkin-energy"), energies, [0, 1, 2, 3, 4], log.energy != null ? [log.energy] : [], (v) => setCheckin("energy", v), "big");
+    $("#checkin-status").textContent = log.mood != null ? "Fait ✅" : "";
+    $("#checkin-status").className = log.mood != null ? "badge ok" : "badge";
+  }
+
+  function setCheckin(field, value) {
+    dayLog()[field] = value;
+    save();
+    renderCheckin();
+    gainXp(5);
+    toast(field === "mood" ? "Humeur enregistrée +5 XP" : "Énergie enregistrée +5 XP", "xp");
+  }
+
+  function renderHabitList() {
+    const log = dayLog();
+    const habits = scheduledToday(state.habits);
     const list = $("#habit-list");
     list.innerHTML = "";
     habits.forEach((h) => {
@@ -58,32 +234,49 @@
       const li = document.createElement("li");
       li.className = done ? "done" : "";
       li.innerHTML = `<span class="check-box">✔</span><span class="check-name">${h.icon} ${escapeHtml(h.name)}</span><span class="check-xp">+${h.xp} XP</span>`;
-      li.addEventListener("click", () => toggleHabit(h, li));
+      li.addEventListener("click", () => toggleHabit(h));
       list.appendChild(li);
     });
     $("#habits-empty").classList.toggle("hidden", habits.length > 0);
+  }
 
-    const totalMin = state.activities.reduce((a, b) => a + b.dailyMinutes, 0);
-    const doneMin = state.activities.reduce((a, act) => a + Math.min(log.minutes[act.id] || 0, act.dailyMinutes), 0);
-    const pct = totalMin ? Math.round((doneMin / totalMin) * 100) : 0;
-    $("#day-fill").style.width = `${pct}%`;
-    $("#day-label").textContent = `${pct} % du temps prévu accompli`;
-    $("#streak-value").textContent = streak();
+  function toggleHabit(h) {
+    const log = dayLog();
+    if (log.habits[h.id]) {
+      log.habits[h.id] = false;
+      gainXp(-h.xp);
+      toast(`Quête annulée (-${h.xp} XP)`);
+    } else {
+      log.habits[h.id] = true;
+      gainXp(h.xp);
+      toast(`Quête réussie ! +${h.xp} XP`, "xp");
+      checkPerfectDay();
+    }
+    save();
+    renderToday();
+    renderStats();
+  }
 
-    const sel = $("#timer-activity");
-    sel.innerHTML = `<option value="">— Choisir une activité —</option>` +
-      state.activities.map((a) => `<option value="${a.id}">${a.emoji} ${escapeHtml(a.name)}</option>`).join("");
-    if (timer.activityId) sel.value = timer.activityId;
-
-    renderActivityProgress();
+  function checkPerfectDay() {
+    const log = dayLog();
+    if (log.perfect) return;
+    const habits = scheduledToday(state.habits);
+    const acts = scheduledToday(state.activities);
+    if (!habits.length && !acts.length) return;
+    const habitsOk = habits.every((h) => log.habits[h.id]);
+    const actsOk = acts.every((a) => (log.minutes[a.id] || 0) >= a.dailyMinutes);
+    if (habitsOk && actsOk) {
+      log.perfect = true;
+      gainXp(50);
+      toast("🌟 JOURNÉE PARFAITE ! +50 XP bonus", "xp");
+    }
   }
 
   function renderActivityProgress() {
     const log = dayLog();
     const ul = $("#activity-progress");
     ul.innerHTML = "";
-    const tracked = state.activities;
-    tracked.forEach((a) => {
+    scheduledToday(state.activities).forEach((a) => {
       const mins = log.minutes[a.id] || 0;
       const pct = Math.min(100, Math.round((mins / a.dailyMinutes) * 100));
       const li = document.createElement("li");
@@ -95,27 +288,10 @@
         <div class="mini-bar"><div class="mini-fill ${pct >= 100 ? "full" : ""}" style="width:${pct}%"></div></div>`;
       ul.appendChild(li);
     });
-    $("#activities-empty").classList.toggle("hidden", state.activities.length > 0);
+    $("#activities-empty").classList.toggle("hidden", scheduledToday(state.activities).length > 0);
   }
 
-  function toggleHabit(h, li) {
-    const log = dayLog();
-    if (log.habits[h.id]) {
-      log.habits[h.id] = false;
-      addXp(-h.xp);
-      toast(`Quête annulée (-${h.xp} XP)`);
-    } else {
-      log.habits[h.id] = true;
-      addXp(h.xp);
-      toast(`Quête réussie ! +${h.xp} XP`, "xp");
-    }
-    save();
-    renderHeader();
-    renderToday();
-    renderStats();
-  }
-
-  /* ---------- Minuteur ---------- */
+  /* ================= Minuteur ================= */
   function fmt(sec) {
     const m = Math.floor(sec / 60), s = sec % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
@@ -138,24 +314,21 @@
     if (commit && sec >= 60 && timer.activityId) {
       const act = state.activities.find((a) => a.id === timer.activityId);
       const mins = Math.floor(sec / 60);
-      const log = dayLog();
-      log.minutes[act.id] = (log.minutes[act.id] || 0) + mins;
-      const gained = mins * act.xpPerMinute;
-      addXp(gained);
-      save();
-      toast(`+${mins} min sur ${act.name} — +${gained} XP`, "xp");
+      dayLog().minutes[act.id] = (dayLog().minutes[act.id] || 0) + mins;
+      gainXp(mins * act.xpPerMinute);
+      toast(`+${mins} min sur ${act.name} — +${mins * act.xpPerMinute} XP`, "xp");
+      checkPerfectDay();
     } else if (commit && sec < 60) {
       toast("Moins d'une minute : rien n'est compté");
     }
     timer.activityId = null;
-    renderHeader();
     renderToday();
     renderStats();
   }
 
   $("#timer-toggle").addEventListener("click", () => {
-    const id = $("#timer-activity").value;
     if (timer.interval) { stopTimer(true); return; }
+    const id = $("#timer-activity").value;
     if (!id) { toast("Choisis d'abord une activité !"); return; }
     if (!state.activities.some((a) => a.id === id)) { toast("Activité introuvable"); return; }
     timer.activityId = id;
@@ -174,79 +347,310 @@
     $("#timer-toggle").textContent = "▶ Démarrer";
   });
 
-  /* ---------- Gestion quêtes & activités ---------- */
-  function fillIconSelect() {
-    $("#habit-icon").innerHTML = HABIT_ICONS.map((i) => `<option value="${i}">${i}</option>`).join("");
+  function renderTimerSelect() {
+    const today = scheduledToday(state.activities);
+    const others = state.activities.filter((a) => !today.includes(a));
+    const opt = (a) => `<option value="${a.id}">${a.emoji} ${escapeHtml(a.name)}</option>`;
+    $("#timer-activity").innerHTML = `<option value="">— Choisir une activité —</option>` +
+      (today.length ? `<optgroup label="Prévu aujourd'hui">${today.map(opt).join("")}</optgroup>` : "") +
+      (others.length ? `<optgroup label="Autres">${others.map(opt).join("")}</optgroup>` : "");
+    if (timer.activityId) $("#timer-activity").value = timer.activityId;
   }
 
-  function renderQuests() {
-    const ul = $("#habit-manage");
-    ul.innerHTML = "";
-    state.habits.forEach((h) => {
-      const li = document.createElement("li");
-      const sched = h.schedule === "week" ? "Lun → Ven" : h.schedule === "weekend" ? "Week-end" : "Tous les jours";
-      li.innerHTML = `<span>${h.icon}</span><div class="meta"><b>${escapeHtml(h.name)}</b><span>${sched} · +${h.xp} XP</span></div>`;
-      const del = document.createElement("button");
-      del.className = "icon-btn";
-      del.textContent = "🗑️";
-      del.addEventListener("click", () => {
-        state.habits = state.habits.filter((x) => x.id !== h.id);
-        save(); renderQuests(); renderToday();
+  /* ================= Planning ================= */
+  function renderPlanning() {
+    const grid = $("#week-grid");
+    grid.innerHTML = "";
+    const today = new Date();
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    let weekTotal = 0;
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const isToday = todayKey(d) === todayKey();
+      const isPast = d < today && !isToday;
+      const acts = scheduledToday(state.activities, d);
+      const hab = scheduledToday(state.habits, d);
+      const mins = acts.reduce((a, x) => a + x.dailyMinutes, 0);
+      weekTotal += mins;
+
+      const col = document.createElement("div");
+      col.className = `day-col ${isToday ? "today" : ""} ${isPast ? "past" : ""}`;
+      col.innerHTML = `<h4>${DAY_NAMES[d.getDay()].slice(0, 3)} ${d.getDate()}</h4><span class="load">${mins} min</span>`;
+      acts.forEach((a) => {
+        const el = document.createElement("div");
+        el.className = "plan-item";
+        el.innerHTML = `<span class="mi">${a.emoji}</span>${escapeHtml(a.name)} <b>${a.dailyMinutes}′</b>`;
+        col.appendChild(el);
       });
-      li.appendChild(del);
+      hab.forEach((h) => {
+        const el = document.createElement("div");
+        el.className = "plan-item habit";
+        el.innerHTML = `<span class="mi">${h.icon}</span>${escapeHtml(h.name)}`;
+        col.appendChild(el);
+      });
+      if (!acts.length && !hab.length) col.insertAdjacentHTML("beforeend", `<span class="plan-empty">Repos 😴</span>`);
+      grid.appendChild(col);
+    }
+    $("#planning-total").textContent = `${weekTotal} min planifiées`;
+
+    const maxMin = Math.max(30, ...ALL_DAYS.map((day) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + day);
+      return S.plannedMinutesForDay(d);
+    }));
+    $("#load-chart").innerHTML = ALL_DAYS.map((day) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + day);
+      const m = S.plannedMinutesForDay(d);
+      const h = Math.round((m / maxMin) * 100);
+      return `<div class="col" title="${DAY_NAMES[day]} : ${m} min"><div class="bar" style="height:${h}%"></div><span>${DAY_LABELS[day]}</span></div>`;
+    }).join("");
+  }
+
+  /* ================= Objectifs ================= */
+  function renderGoals() {
+    const ul = $("#goal-list");
+    ul.innerHTML = "";
+    state.goals.forEach((g) => {
+      const pct = S.goalPct(g);
+      const week = S.goalWeekProgress(g);
+      const li = document.createElement("li");
+      li.className = "goal-item";
+      li.innerHTML = `
+        <div class="goal-top">
+          <span style="font-size:1.4rem">${g.emoji}</span>
+          <div class="goal-title"><b>${escapeHtml(g.title)}</b></div>
+          <button class="icon-btn" data-del-goal="${g.id}" title="Supprimer">🗑️</button>
+        </div>
+        <div class="mini-bar" style="margin:10px 0 8px"><div class="mini-fill ${pct >= 100 ? "full" : ""}" style="width:${pct}%"></div></div>
+        <div class="goal-stats">
+          <span><b>${g.currentValue || 0}</b> / ${g.targetValue} ${escapeHtml(g.unit)} (${pct}%)</span>
+          <span>Semaine : <b>${week}</b>${g.weeklyTarget ? ` / ${g.weeklyTarget}` : ""} ${escapeHtml(g.unit)}</span>
+        </div>`;
+      const actions = document.createElement("div");
+      actions.className = "goal-actions";
+      const input = document.createElement("input");
+      input.type = "number";
+      input.className = "input time-input";
+      input.min = "0";
+      input.step = "0.5";
+      input.placeholder = "1";
+      const add = document.createElement("button");
+      add.className = "btn small primary";
+      add.textContent = "+ Progresser";
+      add.addEventListener("click", () => {
+        const v = Number(input.value) || 1;
+        S.addGoalProgress(g.id, v);
+        gainXp(Math.round(10 + v));
+        renderGoals();
+        toast(`${g.emoji} +${v} ${g.unit} vers « ${g.title} » !`, "xp");
+      });
+      actions.appendChild(input);
+      actions.appendChild(add);
+      li.appendChild(actions);
       ul.appendChild(li);
     });
+    $("#goals-empty").classList.toggle("hidden", state.goals.length > 0);
+    document.querySelectorAll("[data-del-goal]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.goals = state.goals.filter((g) => g.id !== b.dataset.delGoal);
+        save(); renderGoals();
+      }));
+  }
 
+  $("#goal-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#goal-name").value.trim();
+    if (!name) return;
+    state.goals.push({
+      id: S.uid(),
+      emoji: ($("#goal-emoji").value || "🏆").slice(0, 2),
+      title: name,
+      targetValue: Math.max(1, Number($("#goal-target").value) || 10),
+      unit: ($("#goal-unit").value || "étapes").trim(),
+      currentValue: 0,
+      weeklyTarget: Math.max(0, Number($("#goal-weekly").value) || 0),
+      deadline: "", why: "", history: [], lastAdjust: null
+    });
+    save();
+    $("#goal-name").value = "";
+    renderGoals();
+    toast("Objectif ajouté ! 🏆");
+  });
+
+  function daysLabel(days) {
+    if (!days || days.length === 7) return "tous les jours";
+    if (days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d))) return "lun → ven";
+    if (days.length === 2 && [0, 6].every((d) => days.includes(d))) return "week-end";
+    return (days || []).map((d) => DAY_LABELS[d]).join(" ");
+  }
+
+  function renderManage() {
     const ua = $("#activity-manage");
     ua.innerHTML = "";
     state.activities.forEach((a) => {
       const li = document.createElement("li");
-      li.innerHTML = `<span>${a.emoji}</span><div class="meta"><b>${escapeHtml(a.name)}</b><span>Objectif ${a.dailyMinutes} min/jour · ${a.xpPerMinute} XP/min</span></div>`;
+      li.innerHTML = `<span>${a.emoji}</span><div class="meta"><b>${escapeHtml(a.name)}</b>
+        <span>${a.dailyMinutes} min/jour · ${a.xpPerMinute} XP/min · ${daysLabel(a.days)}</span></div>`;
       const del = document.createElement("button");
-      del.className = "icon-btn";
-      del.textContent = "🗑️";
+      del.className = "icon-btn"; del.textContent = "🗑️";
       del.addEventListener("click", () => {
         state.activities = state.activities.filter((x) => x.id !== a.id);
-        save(); renderQuests(); renderToday();
+        save(); renderManage(); renderToday();
       });
       li.appendChild(del);
       ua.appendChild(li);
     });
+
+    const uh = $("#habit-manage");
+    uh.innerHTML = "";
+    state.habits.forEach((h) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${h.icon}</span><div class="meta"><b>${escapeHtml(h.name)}</b>
+        <span>+${h.xp} XP · ${daysLabel(h.days)}</span></div>`;
+      const del = document.createElement("button");
+      del.className = "icon-btn"; del.textContent = "🗑️";
+      del.addEventListener("click", () => {
+        state.habits = state.habits.filter((x) => x.id !== h.id);
+        save(); renderManage(); renderToday();
+      });
+      li.appendChild(del);
+      uh.appendChild(li);
+    });
   }
 
-  $("#habit-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const name = $("#habit-name").value.trim();
-    if (!name) return;
-    state.habits.push({
-      id: window.LQStore.uid(), name,
-      icon: $("#habit-icon").value || "✅",
-      schedule: $("#habit-days").value,
-      xp: Number($("#habit-xp").value) || 10
-    });
-    save();
-    $("#habit-name").value = "";
-    renderQuests(); renderToday();
-    toast("Quête ajoutée ! 📜");
-  });
+  makeChips($("#activity-days"), DAY_LABELS, ALL_DAYS, selectedActivityDays, (v, on) => toggleInArray(selectedActivityDays, v, on));
+  makeChips($("#habit-days"), DAY_LABELS, ALL_DAYS, selectedHabitDays, (v, on) => toggleInArray(selectedHabitDays, v, on));
 
   $("#activity-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("#activity-name").value.trim();
     if (!name) return;
     state.activities.push({
-      id: window.LQStore.uid(), name,
+      id: S.uid(), name,
       emoji: ($("#activity-emoji").value || "📌").slice(0, 2),
       dailyMinutes: Math.max(5, Number($("#activity-minutes").value) || 60),
-      xpPerMinute: Number($("#activity-xp").value) || 1
+      xpPerMinute: Number($("#activity-xp").value) || 1,
+      days: [...selectedActivityDays], lastAdjust: null
     });
     save();
     $("#activity-name").value = "";
-    renderQuests(); renderToday();
+    renderManage(); renderToday();
     toast("Activité ajoutée ! 🎯");
   });
 
-  /* ---------- Stats ---------- */
+  $("#habit-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#habit-name").value.trim();
+    if (!name) return;
+    state.habits.push({
+      id: S.uid(), name,
+      icon: $("#habit-icon").value || "✅",
+      days: [...selectedHabitDays],
+      xp: Number($("#habit-xp").value) || 10
+    });
+    save();
+    $("#habit-name").value = "";
+    renderManage(); renderToday();
+    toast("Quête ajoutée ! 📜");
+  });
+
+  function fillIconSelect() {
+    $("#habit-icon").innerHTML = HABIT_ICONS.map((i) => `<option value="${i}">${i}</option>`).join("");
+  }
+
+  /* ---- Évolution (IA ou règles) ---- */
+  $("#evolve-ai").addEventListener("click", () => runEvolution(true));
+
+  async function runEvolution(useAi) {
+    if (useAi && !window.LQAI.isConfigured()) {
+      toast("Pas d'IA configurée : calibration auto ⚙️");
+      return runRuleEvolution();
+    }
+    if (useAi) {
+      const btn = $("#evolve-ai");
+      btn.disabled = true;
+      try {
+        const proposals = await window.LQAI.evolveGoals();
+        showEvolveModal(proposals);
+      } catch (err) {
+        toast(`⚠️ ${err.message}`);
+      } finally { btn.disabled = false; }
+      return;
+    }
+    return runRuleEvolution();
+  }
+
+  function runRuleEvolution() {
+    const proposals = [];
+    const now = Date.now();
+    state.goals.forEach((g) => {
+      if (!g.weeklyTarget) return;
+      if (!g.lastAdjust) { g.lastAdjust = now; return; }
+      if (now - g.lastAdjust < 7 * 86400000) return;
+      const ratio = S.goalWeekProgress(g) / g.weeklyTarget;
+      if (ratio >= 0.8) {
+        proposals.push({ kind: "goal", id: g.id, field: "weeklyTarget", newValue: Math.max(1, Math.round(g.weeklyTarget * 1.15)), reason: `Cible atteinte à ${Math.round(ratio * 100)} % — on monte d'un cran !` });
+      } else if (ratio <= 0.4 && g.weeklyTarget >= 3) {
+        proposals.push({ kind: "goal", id: g.id, field: "weeklyTarget", newValue: Math.max(1, Math.round(g.weeklyTarget * 0.8)), reason: `Seulement ${Math.round(ratio * 100)} % — on allège pour tenir.` });
+      }
+    });
+    state.activities.forEach((a) => {
+      if (!a.lastAdjust) { a.lastAdjust = now; return; }
+      if (now - a.lastAdjust < 7 * 86400000) return;
+      let total = 0;
+      Object.keys(state.log).filter((d) => (now - new Date(d)) / 86400000 <= 7)
+        .forEach((d) => { total += state.log[d].minutes[a.id] || 0; });
+      const ratio = total / (a.dailyMinutes * 7);
+      if (ratio >= 0.8) {
+        proposals.push({ kind: "activity", id: a.id, field: "dailyMinutes", newValue: Math.round(a.dailyMinutes * 1.15), reason: `${Math.round(ratio * 100)} % du temps tenu — tu peux plus !` });
+      } else if (ratio <= 0.4 && a.dailyMinutes > 10) {
+        proposals.push({ kind: "activity", id: a.id, field: "dailyMinutes", newValue: Math.max(5, Math.round(a.dailyMinutes * 0.8)), reason: `${Math.round(ratio * 100)} % seulement — on réduit pour tenir.` });
+      }
+    });
+    save();
+    if (!proposals.length) { toast("✅ Tout est bien calibré, rien à changer !"); return; }
+    showEvolveModal(proposals);
+  }
+
+  function showEvolveModal(proposals) {
+    const list = $("#evolve-list");
+    list.innerHTML = "";
+    const valid = proposals.filter((p) => {
+      const item = p.kind === "goal" ? state.goals.find((g) => g.id === p.id) : state.activities.find((a) => a.id === p.id);
+      return item && typeof p.newValue === "number" && p.newValue > 0;
+    });
+    if (!valid.length) { toast("✅ Rien à ajuster pour l'instant !"); return; }
+    valid.forEach((p) => {
+      const item = p.kind === "goal" ? state.goals.find((g) => g.id === p.id) : state.activities.find((a) => a.id === p.id);
+      const div = document.createElement("div");
+      div.className = "evolve-item";
+      div.innerHTML = `<label><input type="checkbox" checked data-ev="${p.id}:${p.field}:${p.newValue}">
+        <span>${item.emoji || item.icon || "•"} <b>${escapeHtml(item.name || item.title)}</b> : ${p.field === "dailyMinutes" ? item.dailyMinutes : item.weeklyTarget} → <b>${p.newValue}</b> ${p.field === "dailyMinutes" ? "min/jour" : "/semaine"}</span></label>
+        <span class="why">💡 ${escapeHtml(p.reason || "")}</span>`;
+      list.appendChild(div);
+    });
+    $("#evolve-modal").classList.remove("hidden");
+  }
+
+  $("#evolve-apply").addEventListener("click", () => {
+    let n = 0;
+    document.querySelectorAll("[data-ev]:checked").forEach((cb) => {
+      const [id, field, value] = cb.dataset.ev.split(":");
+      const item = state.goals.find((g) => g.id === id) || state.activities.find((a) => a.id === id);
+      if (item) { item[field] = Number(value); item.lastAdjust = Date.now(); n += 1; }
+    });
+    save();
+    $("#evolve-modal").classList.add("hidden");
+    renderGoals(); renderManage();
+    toast(n ? `⚙️ ${n} ajustement(s) appliqué(s) !` : "Aucun ajustement appliqué");
+  });
+  $("#evolve-cancel").addEventListener("click", () => $("#evolve-modal").classList.add("hidden"));
+
+  /* ================= Stats ================= */
   function lastDays(n) {
     const out = [];
     const d = new Date();
@@ -274,9 +678,20 @@
     $("#chart").innerHTML = days.map((d) => {
       const xp = state.log[todayKey(d)]?.xp || 0;
       const h = Math.round((xp / max) * 100);
-      const label = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-      return `<div class="col" title="${label} : ${xp} XP"><div class="bar" style="height:${h}%"></div><span>${d.getDate()}/${d.getMonth() + 1}</span></div>`;
+      return `<div class="col" title="${todayKey(d)} : ${xp} XP"><div class="bar" style="height:${h}%"></div><span>${d.getDate()}/${d.getMonth() + 1}</span></div>`;
     }).join("");
+
+    const moodDays = lastDays(7);
+    const hasMood = moodDays.some((d) => state.log[todayKey(d)]?.mood != null);
+    const dotRow = (v, color) => Array.from({ length: 5 }, (_, i) =>
+      `<span class="mood-dot" style="${i <= v - 1 ? `background:${color};border-color:${color}` : ""}"></span>`).join("");
+    $("#mood-chart").innerHTML = moodDays.map((d) => {
+      const e = state.log[todayKey(d)] || {};
+      return `<div class="mood-row"><span class="date">${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>
+        <span>😊</span><span class="mood-dots">${dotRow(e.mood != null ? e.mood : 0, "var(--gold)")}</span>
+        <span>⚡</span><span class="mood-dots">${dotRow(e.energy != null ? e.energy : 0, "var(--accent2)")}</span></div>`;
+    }).join("");
+    $("#mood-empty").classList.toggle("hidden", hasMood);
 
     const ul = $("#time-breakdown");
     ul.innerHTML = "";
@@ -298,19 +713,22 @@
     $("#breakdown-empty").classList.toggle("hidden", rows.length > 0);
   }
 
-  /* ---------- Coach IA ---------- */
-  function renderAiStatus() {
+  /* ================= Coach ================= */
+  function renderCoach() {
     const on = window.LQAI.isConfigured();
     $("#ai-status").innerHTML = on
-      ? `<span class="ai-badge on">✅ Coach connecté</span>`
-      : `<span class="ai-badge off">⚡ Mode sans IA — ajoute une clé API dans Réglages pour activer le coach</span>`;
+      ? `<span class="badge ok">✅ Connecté</span>`
+      : `<span class="badge">⚡ Sans IA — ajoute une clé dans « Plus »</span>`;
+    const j = state.profile.journal || [];
+    const ul = $("#journal-list");
+    ul.innerHTML = j.slice(-8).reverse().map((entry) =>
+      `<li><div class="q">🎓 ${escapeHtml(entry.q)}</div><div class="a">💬 ${escapeHtml(entry.a)}</div><div class="d">${new Date(entry.date).toLocaleDateString("fr-FR")}${entry.coach ? ` — ${escapeHtml(entry.coach)}` : ""}</div></li>`
+    ).join("");
+    $("#journal-empty").classList.toggle("hidden", j.length > 0);
   }
 
   async function runAi(fn, btn) {
-    if (!window.LQAI.isConfigured()) {
-      toast("Ajoute d'abord ta clé API dans Réglages ⚙️");
-      return;
-    }
+    if (!window.LQAI.isConfigured()) { toast("Ajoute ta clé API dans « Plus » ⚙️"); return; }
     const out = $("#ai-output");
     $("#ai-loading").classList.remove("hidden");
     out.classList.add("hidden");
@@ -331,8 +749,77 @@
   $("#ai-advice").addEventListener("click", (e) => runAi(window.LQAI.advice, e.currentTarget));
   $("#ai-quests").addEventListener("click", (e) => runAi(window.LQAI.suggestQuests, e.currentTarget));
   $("#ai-review").addEventListener("click", (e) => runAi(window.LQAI.weeklyReview, e.currentTarget));
+  $("#ai-evolve").addEventListener("click", () => runEvolution(true));
 
-  /* ---------- Réglages IA ---------- */
+  $("#ai-ask").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const out = $("#ai-output");
+    if (!window.LQAI.isConfigured()) {
+      const fallbackQuestions = [
+        "Qu'est-ce qui te démotive le plus en ce moment ?",
+        "À quel moment de la journée es-tu le plus productif ?",
+        "Quelle habitude voudrais-tu avoir dans 6 mois ?",
+        "Qu'est-ce qui t'a déjà fait abandonner par le passé ?",
+        "Quelle victoire te rendrait fier cette semaine ?"
+      ];
+      const j = state.profile.journal || [];
+      const q = fallbackQuestions[j.length % fallbackQuestions.length];
+      const a = prompt(q);
+      if (a && a.trim()) {
+        saveJournal(q, a.trim(), "");
+        renderCoach();
+        gainXp(15);
+        toast("Noté dans mon carnet ! +15 XP 🎓", "xp");
+      }
+      return;
+    }
+    btn.disabled = true;
+    $("#ai-loading").classList.remove("hidden");
+    try {
+      const q = await window.LQAI.askMe();
+      $("#ai-loading").classList.add("hidden");
+      out.textContent = q;
+      out.classList.remove("hidden");
+      const a = prompt(q);
+      if (a && a.trim()) {
+        const reaction = await window.LQAI.reactToAnswer(q, a.trim()).catch(() => "");
+        saveJournal(q, a.trim(), reaction);
+        out.textContent = `${q}\n\n→ Toi : « ${a.trim()} »\n\n${reaction}`;
+        renderCoach();
+        gainXp(15);
+        toast("Le coach t'apprend à te connaître ! +15 XP", "xp");
+      }
+    } catch (err) {
+      out.textContent = `⚠️ ${err.message}`;
+      out.classList.remove("hidden");
+    } finally {
+      $("#ai-loading").classList.add("hidden");
+      btn.disabled = false;
+    }
+  });
+
+  function saveJournal(q, a, coach) {
+    state.profile.journal = state.profile.journal || [];
+    state.profile.journal.push({ q, a, coach, date: new Date().toISOString() });
+    state.profile.journal = state.profile.journal.slice(-50);
+    save();
+  }
+
+  /* ================= Réglages ================= */
+  function loadProfileForm() {
+    $("#profile-name").value = state.profile.name || "";
+    $("#profile-time").value = String(state.profile.timePerDay || 60);
+    makeChips($("#profile-focus"), FOCUS_AREAS, FOCUS_AREAS, state.profile.focusAreas || [], (v, on) => toggleInArray(state.profile.focusAreas, v, on));
+    $("#profile-status").textContent = "";
+  }
+  $("#profile-save").addEventListener("click", () => {
+    state.profile.name = $("#profile-name").value.trim();
+    state.profile.timePerDay = Number($("#profile-time").value) || 60;
+    save();
+    renderHeader();
+    $("#profile-status").textContent = "✅ Profil enregistré.";
+  });
+
   function loadAiForm() {
     const s = state.settings;
     $("#ai-endpoint").value = s.endpoint || "https://api.mistral.ai/v1/chat/completions";
@@ -341,11 +828,9 @@
     $("#ai-key").value = s.apiKey || "";
     $("#custom-endpoint-field").classList.toggle("hidden", s.endpoint !== "custom");
   }
-
   $("#ai-endpoint").addEventListener("change", () => {
     $("#custom-endpoint-field").classList.toggle("hidden", $("#ai-endpoint").value !== "custom");
   });
-
   $("#ai-form").addEventListener("submit", (e) => {
     e.preventDefault();
     state.settings.endpoint = $("#ai-endpoint").value;
@@ -354,9 +839,8 @@
     state.settings.apiKey = $("#ai-key").value.trim();
     save();
     $("#ai-form-status").textContent = "✅ Enregistré sur cet appareil.";
-    renderAiStatus();
+    renderCoach();
   });
-
   $("#ai-test").addEventListener("click", async () => {
     $("#ai-form").dispatchEvent(new Event("submit"));
     $("#ai-form-status").textContent = "⏳ Test en cours…";
@@ -367,31 +851,26 @@
       $("#ai-form-status").textContent = `⚠️ ${err.message}`;
     }
   });
-
   $("#ai-clear").addEventListener("click", () => {
     state.settings.apiKey = "";
     $("#ai-key").value = "";
     save();
     $("#ai-form-status").textContent = "Clé effacée.";
-    renderAiStatus();
+    renderCoach();
   });
 
-  /* ---------- Données : export / import / sync ---------- */
+  /* ================= Données ================= */
   function download(filename, text) {
     const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
+    a.href = url; a.download = filename; a.click();
     URL.revokeObjectURL(url);
   }
-
   $("#export-btn").addEventListener("click", () => {
-    download(`lifequest-${todayKey()}.json`, window.LQStore.exportJson());
+    download(`lifequest-${todayKey()}.json`, S.exportJson());
     $("#data-status").textContent = "✅ Fichier exporté.";
   });
-
   $("#import-btn").addEventListener("click", () => $("#import-file").click());
   $("#import-file").addEventListener("change", (e) => {
     const file = e.target.files[0];
@@ -399,12 +878,10 @@
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        window.LQStore.importJson(reader.result);
+        S.importJson(reader.result);
         renderAll();
         $("#data-status").textContent = "✅ Données importées !";
-      } catch {
-        $("#data-status").textContent = "⚠️ Fichier invalide.";
-      }
+      } catch { $("#data-status").textContent = "⚠️ Fichier invalide."; }
     };
     reader.readAsText(file);
     e.target.value = "";
@@ -415,19 +892,12 @@
     $("#modal-body").textContent = body;
     $("#modal").classList.remove("hidden");
   }
-
   $("#sync-btn").addEventListener("click", () => {
-    const code = window.LQStore.syncCode();
-    showModal("🔗 Code de synchronisation", `Copie ce code et colle-le dans « Réglages → Code de sync » sur ton autre appareil :\n\n${code}`);
+    showModal("🔗 Code de synchronisation", `Copie ce code et colle-le dans « Plus → Coller un code de sync » sur ton autre appareil :\n\n${S.syncCode()}`);
   });
-
   $("#modal-copy").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText($("#modal-body").textContent);
-      toast("Copié ! 📋");
-    } catch {
-      toast("Impossible de copier automatiquement");
-    }
+    try { await navigator.clipboard.writeText($("#modal-body").textContent); toast("Copié ! 📋"); }
+    catch { toast("Impossible de copier automatiquement"); }
   });
   $("#modal-close").addEventListener("click", () => $("#modal").classList.add("hidden"));
 
@@ -435,23 +905,21 @@
     const code = $("#sync-code-input").value;
     if (!code.trim()) { toast("Colle d'abord un code de sync"); return; }
     try {
-      window.LQStore.fromSyncCode(code);
+      S.fromSyncCode(code);
       renderAll();
       toast("Données synchronisées ! 🔗");
-    } catch {
-      toast("Code invalide");
-    }
+    } catch { toast("Code invalide"); }
   });
 
   $("#reset-btn").addEventListener("click", () => {
-    if (confirm("Tout effacer (XP, quêtes, historique) ? Action irréversible.")) {
-      window.LQStore.reset();
+    if (confirm("Tout effacer (XP, quêtes, objectifs, historique) ? Action irréversible.")) {
+      S.reset();
       renderAll();
-      toast("Nouvelle partie ! 🎮");
+      startOnboarding();
     }
   });
 
-  /* ---------- Installation PWA ---------- */
+  /* ================= PWA ================= */
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredInstall = e;
@@ -465,35 +933,24 @@
     $("#install-btn").classList.add("hidden");
   });
 
-  /* ---------- Utilitaires ---------- */
-  function escapeHtml(str) {
-    const div = document.createElement("div");
-    div.textContent = str;
-    return div.innerHTML;
-  }
-
+  /* ================= Démarrage ================= */
   function renderAll() {
     renderHeader();
     renderToday();
-    renderQuests();
+    renderPlanning();
+    renderGoals();
+    renderManage();
     renderStats();
-    renderAiStatus();
-    loadAiForm();
+    renderCoach();
+    renderTimerSelect();
   }
 
-  function render(tab) {
-    if (tab === "today") { renderHeader(); renderToday(); }
-    else if (tab === "quests") renderQuests();
-    else if (tab === "stats") renderStats();
-    else if (tab === "coach") renderAiStatus();
-    else if (tab === "settings") loadAiForm();
-  }
-
-  /* ---------- Démarrage ---------- */
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
   fillIconSelect();
   renderAll();
+  runRuleEvolution();
+  if (!state.profile.onboarded) startOnboarding();
   goto("today");
 })();
