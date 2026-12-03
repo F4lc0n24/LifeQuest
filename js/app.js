@@ -823,8 +823,8 @@
   const MODEL_HINTS = {
     "https://api.mistral.ai/v1/chat/completions": "mistral-small-latest",
     "https://api.openai.com/v1/chat/completions": "gpt-4o-mini",
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions": "gemini-2.0-flash",
-    "https://openrouter.ai/api/v1/chat/completions": "google/gemini-2.0-flash-exp:free",
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions": "gemini-3.5-flash-lite",
+    "https://openrouter.ai/api/v1/chat/completions": "openrouter/free",
     "https://api.x.ai/v1/chat/completions": "grok-3-mini"
   };
 
