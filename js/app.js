@@ -820,16 +820,26 @@
     $("#profile-status").textContent = "✅ Profil enregistré.";
   });
 
+  const MODEL_HINTS = {
+    "https://api.mistral.ai/v1/chat/completions": "mistral-small-latest",
+    "https://api.openai.com/v1/chat/completions": "gpt-4o-mini",
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions": "gemini-2.0-flash",
+    "https://openrouter.ai/api/v1/chat/completions": "google/gemini-2.0-flash-exp:free"
+  };
+
   function loadAiForm() {
     const s = state.settings;
-    $("#ai-endpoint").value = s.endpoint || "https://api.mistral.ai/v1/chat/completions";
+    const knownEndpoint = Object.keys(MODEL_HINTS).includes(s.endpoint);
+    $("#ai-endpoint").value = knownEndpoint ? s.endpoint : (s.endpoint ? "custom" : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
     $("#ai-custom-endpoint").value = s.customEndpoint || "";
     $("#ai-model").value = s.model || "";
     $("#ai-key").value = s.apiKey || "";
-    $("#custom-endpoint-field").classList.toggle("hidden", s.endpoint !== "custom");
+    $("#custom-endpoint-field").classList.toggle("hidden", $("#ai-endpoint").value !== "custom");
   }
   $("#ai-endpoint").addEventListener("change", () => {
-    $("#custom-endpoint-field").classList.toggle("hidden", $("#ai-endpoint").value !== "custom");
+    const ep = $("#ai-endpoint").value;
+    $("#custom-endpoint-field").classList.toggle("hidden", ep !== "custom");
+    if (MODEL_HINTS[ep]) $("#ai-model").value = MODEL_HINTS[ep];
   });
   $("#ai-form").addEventListener("submit", (e) => {
     e.preventDefault();
