@@ -56,6 +56,17 @@ body::after {
 
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 200; }
 
+/* ---------- Ambiance CRT (v3.3) ---------- */
+html::before {
+  content: ""; position: fixed; inset: 0; z-index: 998; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(2, 3, 8, 0.5) 100%);
+}
+html::after {
+  content: ""; position: fixed; inset: 0; z-index: 999; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(236, 240, 255, 0.02) 0 1px, transparent 1px 3px);
+}
+@media (prefers-contrast: more) { html::before, html::after { display: none; } }
+
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 .small { font-size: 0.84rem; }
@@ -76,10 +87,18 @@ body::after {
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
+.topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent2) 70%, transparent);
+  opacity: 0.55;
+}
 .brand { display: flex; align-items: center; gap: 10px; flex: 1; }
 .logo { font-size: 1.7rem; }
 .brand h1 { font-size: 1.12rem; letter-spacing: 0.4px; }
-.level-label { font-size: 0.74rem; color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.level-label {
+  font-size: 0.7rem; color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em; text-shadow: 0 0 10px rgba(255, 201, 77, 0.45);
+}
 .xp-zone { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
 .xp-bar {
   width: 100%; height: 9px; border-radius: 99px;
@@ -126,7 +145,12 @@ main { flex: 1; padding: 18px 18px 96px; position: relative; z-index: 1; }
 }
 .card:hover { border-color: rgba(124, 92, 255, 0.38); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.card-head h3 { font-size: 0.98rem; letter-spacing: 0.01em; }
+.card-head h3 { font-size: 0.98rem; letter-spacing: 0.01em; display: flex; align-items: center; gap: 9px; }
+.card-head h3::before {
+  content: ""; flex: 0 0 4px; width: 4px; height: 17px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+  box-shadow: 0 0 9px rgba(124, 92, 255, 0.55);
+}
 .badge {
   font-size: 0.72rem; padding: 3px 10px; border-radius: 99px;
   background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); color: var(--muted);
@@ -149,7 +173,8 @@ main { flex: 1; padding: 18px 18px 96px; position: relative; z-index: 1; }
   background: linear-gradient(135deg, var(--accent), #5a3ce0, var(--accent2));
   background-size: 180% auto;
   border-color: transparent; font-weight: 600;
-  box-shadow: 0 4px 16px rgba(124, 92, 255, 0.35);
+  box-shadow: 0 4px 16px rgba(124, 92, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   transition: background-position 0.4s ease, transform 0.12s ease, filter 0.12s ease;
 }
 .btn.primary:hover { background-position: right center; filter: brightness(1.1); }
@@ -192,7 +217,10 @@ select.input { cursor: pointer; }
 .chip.big { font-size: 1.25rem; padding: 6px 10px; }
 
 /* ---------- Hero (Aujourd'hui) ---------- */
-.hero-card { padding: 20px; }
+.hero-card {
+  padding: 20px;
+  background: radial-gradient(130% 150% at 18% 0%, rgba(124, 92, 255, 0.17), transparent 55%), var(--card);
+}
 .hero-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .hero-main { flex: 1 1 200px; }
 .hero-main h2 { font-size: 1.3rem; margin-top: 4px; }
@@ -208,6 +236,7 @@ select.input { cursor: pointer; }
 .ring-center {
   position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; font-weight: 800;
+  text-shadow: 0 0 14px rgba(124, 92, 255, 0.35);
 }
 .ring-center small { font-size: 0.62rem; color: var(--muted); font-weight: 400; }
 .streak-box { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -530,6 +559,10 @@ select.input { cursor: pointer; }
 }
 .tab-btn span { font-size: 1.15rem; line-height: 1.2; transition: transform 0.15s ease; }
 .tab-btn.active { color: var(--accent2); background: rgba(124, 92, 255, 0.16); }
+.tab-btn.active::after {
+  content: ""; width: 5px; height: 5px; border-radius: 50%; margin-top: 1px;
+  background: var(--accent2); box-shadow: 0 0 8px var(--accent2);
+}
 .tab-btn.active span { transform: translateY(-1px) scale(1.12); }
 .tab-btn:hover { color: var(--text); }
 
@@ -545,11 +578,14 @@ select.input { cursor: pointer; }
   scroll-behavior: smooth;
 }
 .chat-msg {
+  display: flex; gap: 8px; align-items: flex-start;
   padding: 9px 13px; border-radius: 14px;
-  max-width: 85%; font-size: 0.9rem;
+  max-width: 88%; font-size: 0.9rem;
   white-space: pre-wrap; word-break: break-word; line-height: 1.5;
   animation: chatin 0.22s ease;
 }
+.chat-ava { flex: 0 0 auto; font-size: 1.05rem; margin-top: 1px; }
+.chat-msg.user { flex-direction: row-reverse; }
 @keyframes chatin { from { opacity: 0; transform: translateY(6px); } }
 .chat-msg.user {
   align-self: flex-end;

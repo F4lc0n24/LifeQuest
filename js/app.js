@@ -224,7 +224,7 @@
   /* ================= Header ================= */
   function renderHeader() {
     const info = levelInfo();
-    $("#level-label").textContent = "Niveau " + info.level;
+    $("#level-label").textContent = "NIV " + String(info.level).padStart(2, "0");
     $("#xp-fill").style.width = info.pct + "%";
     $("#xp-text").textContent = state.xp + " XP — " + info.into + "/" + info.need;
     $("#avatar-btn").textContent = (state.profile.name || "?").trim().charAt(0).toUpperCase() || "?";
@@ -1195,9 +1195,10 @@
   function renderChatLog() {
     const log = $("#chat-log");
     const msgs = state.coachChat || [];
-    log.innerHTML = msgs.map((m) =>
-      '<div class="chat-msg ' + (m.role === "user" ? "user" : "coach") + '">' + escapeHtml(m.content) + "</div>"
-    ).join("");
+    log.innerHTML = msgs.map((m) => {
+      const user = m.role === "user";
+      return '<div class="chat-msg ' + (user ? "user" : "coach") + '"><span class="chat-ava">' + (user ? "🧑‍🚀" : "🤖") + "</span><span>" + escapeHtml(m.content) + "</span></div>";
+    }).join("");
     log.scrollTop = log.scrollHeight;
   }
 
@@ -1221,7 +1222,7 @@
     const log = $("#chat-log");
     const bubble = document.createElement("div");
     bubble.className = "chat-msg coach streaming";
-    bubble.textContent = "";
+    bubble.innerHTML = '<span class="chat-ava">🤖</span><span></span>';
     log.appendChild(bubble);
     log.scrollTop = log.scrollHeight;
     const history = (state.coachChat || []).slice(-11, -1).map((m) => ({ role: m.role, content: m.content }));
@@ -1229,14 +1230,14 @@
     try {
       await window.LQAI.chatStream(msg, { history }, (full) => {
         acc = full;
-        bubble.textContent = full;
+        bubble.lastElementChild.textContent = full;
         log.scrollTop = log.scrollHeight;
       });
       if (!acc) acc = "(réponse vide)";
       pushMsg("assistant", acc);
       gainXp(2);
     } catch (err) {
-      bubble.textContent = "⚠️ " + err.message;
+      bubble.lastElementChild.textContent = "⚠️ " + err.message;
       pushMsg("assistant", "⚠️ " + err.message);
     }
     bubble.classList.remove("streaming");
