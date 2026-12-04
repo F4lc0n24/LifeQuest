@@ -10,6 +10,15 @@ confettis — et un **coach IA multi-clés** (bascule automatique) qui apprend
 
 ---
 
+## ✨ Nouveautés v3.2
+
+- 🎯 **Pass « Sharp Design »** : principes appris des skills [Sharp-design](https://github.com/ostaver/Sharp-design), [better-design](https://github.com/Moddingflow/better-design), [frontend-ai-skills](https://github.com/JustineBijuPaul/frontend-ai-skills) et [better-web-ui](https://github.com/aladicf/better-web-ui).
+- 💡 **Lumière physique** (Arcadium) : plus de « lift » décoratif au survol — la lueur n'appartient qu'aux éléments actifs (XP, série, niveau).
+- ⌨️ **Accessibilité clavier** : contour `focus-visible` sur tous les boutons, chips et onglets ; `aria-live` sur le chat et les toasts ; labels sur les boutons icônes.
+- 📱 **Cibles tactiles ≥ 44px** sur la barre d'onglets ; `prefers-reduced-motion` coupe maintenant toutes les animations.
+- 🔢 **Chiffres alignés** (tabular-nums) sur stats, série, niveau et finance ; micro-labels en petites capitales espacées façon borne d'arcade.
+- 🗂️ **États vides travaillés** : bordure pointillée douce au lieu d'un simple texte grisé.
+
 ## ✨ Nouveautés v3.1
 
 - 🎨 **Design premium** : police **Outfit**, dégradés animés (anneau du jour, titres, boutons), shimmer sur la barre d'XP, cartes en relief au survol, tabbar flottante en pilule, scrollbar custom.

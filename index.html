@@ -33,7 +33,7 @@
       </div>
       <span id="xp-text" class="xp-text">0 XP</span>
     </div>
-    <button id="avatar-btn" class="avatar" title="Mon profil">?</button>
+    <button id="avatar-btn" class="avatar" title="Mon profil" aria-label="Mon profil">?</button>
   </header>
 
   <main id="main">
@@ -297,11 +297,11 @@
           <button id="ai-ask" class="btn small">🎓 Apprends à me connaître</button>
           <button id="ai-portrait" class="btn small">🧠 Portrait de ma vie</button>
         </div>
-        <div id="chat-log" class="chat-log"></div>
+        <div id="chat-log" class="chat-log" aria-live="polite"></div>
         <div id="ai-loading" class="ai-loading hidden"><span class="spinner"></span> Le coach réfléchit…</div>
         <form id="chat-form" class="chat-input-row">
           <input id="chat-input" class="input" type="text" placeholder="Écris à ton coach…" autocomplete="off">
-          <button class="btn primary chat-send" type="submit">➤</button>
+          <button class="btn primary chat-send" type="submit" aria-label="Envoyer">➤</button>
         </form>
         <div class="btn-row"><button id="chat-clear" class="btn ghost small">🧹 Nouvelle conversation</button></div>
       </div>
@@ -383,7 +383,7 @@
           <button id="onboard-again" class="btn">🧭 Refaire l'onboarding</button>
           <button id="reset-btn" class="btn danger ghost">🗑️ Tout réinitialiser</button>
         </div>
-        <p class="muted small">Version 3.1 — coach IA conversationnel en streaming, design premium.</p>
+        <p class="muted small">Version 3.2 — design premium poli, coach IA en streaming, accessibilité clavier.</p>
       </div>
     </section>
   </main>
@@ -398,7 +398,7 @@
     <button class="tab-btn" data-tab="settings"><span>⚙️</span>Plus</button>
   </nav>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <div id="modal" class="modal hidden">
     <div class="modal-box">
