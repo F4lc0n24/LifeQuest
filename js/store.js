@@ -1,4 +1,4 @@
-/* LifeQuest v3 — Life OS gamifié : stockage complet + migration v1→v3 */
+/* LifeQuest v3.1 — Life OS gamifié : stockage complet + migration v1→v3.1 */
 (function () {
   const KEY = "lifequest.v1";
   const VERSION = 3;
@@ -14,6 +14,7 @@
       journal: [],
       notes: [],
       dreams: [],
+      coachChat: [],
       finance: { budget: 0, transactions: [] },
       badges: {},
       log: {},
@@ -46,6 +47,7 @@
     s.journal = Array.isArray(raw.journal) ? raw.journal : [];
     s.notes = Array.isArray(raw.notes) ? raw.notes : [];
     s.dreams = Array.isArray(raw.dreams) ? raw.dreams : [];
+    if (!Array.isArray(s.coachChat)) s.coachChat = [];
     s.badges = raw.badges && typeof raw.badges === "object" ? raw.badges : {};
     s.finance = { budget: Number((raw.finance || {}).budget) || 0, transactions: [] };
     if (Array.isArray((raw.finance || {}).transactions)) s.finance.transactions = raw.finance.transactions;

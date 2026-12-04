@@ -1183,92 +1183,87 @@
     $("#ai-status").innerHTML = on
       ? '<span class="badge ok">✅ Connecté</span>'
       : '<span class="badge">⚡ Sans IA — ajoute une clé dans « Plus »</span>';
-    const j = state.profile.journal || [];
+    renderChatLog();
+    const learned = (state.coachChat || []).filter((m) => m.role === "user").slice(-8).reverse();
     const ul = $("#journal-ai-list");
-    ul.innerHTML = j.slice(-8).reverse().map((entry) =>
-      '<li><div class="q">🎓 ' + escapeHtml(entry.q) + '</div><div class="a">💬 ' + escapeHtml(entry.a) + '</div><div class="d">' + new Date(entry.date).toLocaleDateString("fr-FR") + (entry.coach ? " — " + escapeHtml(entry.coach) : "") + "</div></li>"
+    ul.innerHTML = learned.map((m) =>
+      '<li><div class="a">💬 ' + escapeHtml(m.content) + '</div><div class="d">' + new Date(m.date).toLocaleDateString("fr-FR") + "</div></li>"
     ).join("");
-    $("#journal-ai-empty").classList.toggle("hidden", j.length > 0);
+    $("#journal-ai-empty").classList.toggle("hidden", learned.length > 0);
   }
 
-  async function runAi(fn, btn) {
-    if (!window.LQAI.isConfigured()) { toast("Ajoute ta clé API dans « Plus » ⚙️"); return; }
-    const out = $("#ai-output");
-    $("#ai-loading").classList.remove("hidden");
-    out.classList.add("hidden");
-    btn.disabled = true;
-    try {
-      const text = await fn();
-      out.textContent = text;
-      out.classList.remove("hidden");
-    } catch (err) {
-      out.textContent = "⚠️ " + err.message;
-      out.classList.remove("hidden");
-    } finally {
-      $("#ai-loading").classList.add("hidden");
-      btn.disabled = false;
-    }
+  function renderChatLog() {
+    const log = $("#chat-log");
+    const msgs = state.coachChat || [];
+    log.innerHTML = msgs.map((m) =>
+      '<div class="chat-msg ' + (m.role === "user" ? "user" : "coach") + '">' + escapeHtml(m.content) + "</div>"
+    ).join("");
+    log.scrollTop = log.scrollHeight;
   }
 
-  $("#ai-advice").addEventListener("click", (e) => runAi(window.LQAI.advice, e.currentTarget));
-  $("#ai-quests").addEventListener("click", (e) => runAi(window.LQAI.suggestQuests, e.currentTarget));
-  $("#ai-review").addEventListener("click", (e) => runAi(window.LQAI.weeklyReview, e.currentTarget));
-  $("#ai-portrait").addEventListener("click", (e) => runAi(window.LQAI.portrait, e.currentTarget));
-  $("#ai-evolve").addEventListener("click", () => runEvolution(true));
-
-  $("#ai-ask").addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    const out = $("#ai-output");
-    if (!window.LQAI.isConfigured()) {
-      const fallbackQuestions = [
-        "Qu'est-ce qui te démotive le plus en ce moment ?",
-        "À quel moment de la journée es-tu le plus productif ?",
-        "Quelle habitude voudrais-tu avoir dans 6 mois ?",
-        "Qu'est-ce qui t'a déjà fait abandonner par le passé ?",
-        "Quelle victoire te rendrait fier cette semaine ?"
-      ];
-      const j = state.profile.journal || [];
-      const q = fallbackQuestions[j.length % fallbackQuestions.length];
-      const a = prompt(q);
-      if (a && a.trim()) {
-        saveJournal(q, a.trim(), "");
-        renderCoach();
-        gainXp(15);
-        toast("Noté dans mon carnet ! +15 XP 🎓", "xp");
-      }
-      return;
-    }
-    btn.disabled = true;
-    $("#ai-loading").classList.remove("hidden");
-    try {
-      const q = await window.LQAI.askMe();
-      $("#ai-loading").classList.add("hidden");
-      out.textContent = q;
-      out.classList.remove("hidden");
-      const a = prompt(q);
-      if (a && a.trim()) {
-        const reaction = await window.LQAI.reactToAnswer(q, a.trim()).catch(() => "");
-        saveJournal(q, a.trim(), reaction);
-        out.textContent = q + "\n\n→ Toi : « " + a.trim() + " »\n\n" + reaction;
-        renderCoach();
-        gainXp(15);
-        toast("Le coach t'apprend à te connaître ! +15 XP", "xp");
-      }
-    } catch (err) {
-      out.textContent = "⚠️ " + err.message;
-      out.classList.remove("hidden");
-    } finally {
-      $("#ai-loading").classList.add("hidden");
-      btn.disabled = false;
-    }
-  });
-
-  function saveJournal(q, a, coach) {
-    state.profile.journal = state.profile.journal || [];
-    state.profile.journal.push({ q, a, coach, date: new Date().toISOString() });
-    state.profile.journal = state.profile.journal.slice(-50);
+  function pushMsg(role, content) {
+    state.coachChat = state.coachChat || [];
+    state.coachChat.push({ role, content, date: new Date().toISOString() });
+    if (state.coachChat.length > 60) state.coachChat = state.coachChat.slice(-60);
     save();
   }
+
+  let chatBusy = false;
+
+  async function sendChat(text, label) {
+    if (chatBusy) return;
+    if (!window.LQAI.isConfigured()) { toast("Ajoute ta clé API dans « Plus » ⚙️"); return; }
+    const msg = (text || "").trim();
+    if (!msg) return;
+    chatBusy = true;
+    pushMsg("user", label ? label + "\n" + msg : msg);
+    renderChatLog();
+    const log = $("#chat-log");
+    const bubble = document.createElement("div");
+    bubble.className = "chat-msg coach streaming";
+    bubble.textContent = "";
+    log.appendChild(bubble);
+    log.scrollTop = log.scrollHeight;
+    const history = (state.coachChat || []).slice(-11, -1).map((m) => ({ role: m.role, content: m.content }));
+    let acc = "";
+    try {
+      await window.LQAI.chatStream(msg, { history }, (full) => {
+        acc = full;
+        bubble.textContent = full;
+        log.scrollTop = log.scrollHeight;
+      });
+      if (!acc) acc = "(réponse vide)";
+      pushMsg("assistant", acc);
+      gainXp(2);
+    } catch (err) {
+      bubble.textContent = "⚠️ " + err.message;
+      pushMsg("assistant", "⚠️ " + err.message);
+    }
+    bubble.classList.remove("streaming");
+    renderChatLog();
+    chatBusy = false;
+  }
+
+  $("#chat-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("#chat-input").value;
+    $("#chat-input").value = "";
+    sendChat(v);
+  });
+
+  $("#chat-clear").addEventListener("click", () => {
+    state.coachChat = [];
+    save();
+    renderChatLog();
+    toast("🧹 Conversation effacée");
+  });
+
+  $("#ai-advice").addEventListener("click", () => sendChat("Donne-moi un conseil de coach pour bien jouer ma journée aujourd'hui, adapté à mon énergie et à mon planning.", "💬 Conseil du jour"));
+  $("#ai-quests").addEventListener("click", () => sendChat("Propose-moi 3 nouvelles quêtes quotidiennes adaptées à mon profil, avec difficulté et XP suggérés.", "🎲 Propose-moi des quêtes"));
+  $("#ai-review").addEventListener("click", () => sendChat("Fais-moi un bilan de ma semaine : points forts, points faibles, un défi « boss de la semaine ».", "📈 Bilan de ma semaine"));
+  $("#ai-portrait").addEventListener("click", () => sendChat("Fais-moi le portrait de qui je suis en ce moment, d'après toutes mes données (habitudes, humeur, argent, santé, journal, rêves) : forces, angles morts, et une phrase de prophétie motivante si je continue comme ça.", "🧠 Portrait de ma vie"));
+  $("#ai-evolve").addEventListener("click", () => runEvolution(true));
+  $("#ai-ask").addEventListener("click", () => sendChat("Pose-moi UNE question personnelle (sur mes motivations, mes obstacles, mes habitudes ou mes envies) pour mieux me connaître, puis attends ma réponse.", "🎓 Apprends à me connaître"));
 
   /* ================= Réglages ================= */
   function loadProfileForm() {

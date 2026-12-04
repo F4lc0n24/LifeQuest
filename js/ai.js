@@ -1,12 +1,16 @@
-/* LifeQuest v2.3 — coach IA multi-clés avec bascule automatique */
+/* LifeQuest v3.1 — coach IA multi-clés, streaming SSE + bascule automatique */
 (function () {
-  const SYSTEM_PROMPT = `Tu es "Coach", le mentor d'un joueur dans LifeQuest, une app qui gamifie sa vie.
-Tu connais son profil, son humeur, son énergie, ses objectifs et son historique.
-Règles :
-- Réponds TOUJOURS en français, de façon courte, concrète, motivante, avec un ton légèrement "gaming" (XP, quêtes, boss, niveaux).
-- Tiens compte de son énergie et de son humeur récentes : s'il est fatigué, allège ; s'il est en forme, challenge.
-- Adapte tes conseils à ses domaines prioritaires et à son temps disponible.
-- Structure avec des points courts. Pas de markdown lourd.`;
+  const SYSTEM_PROMPT = `Tu es "Coach", le mentor légendaire d'un joueur dans LifeQuest, une app qui transforme sa vie en jeu vidéo.
+Tu connais son profil, son humeur, son énergie, ses objectifs, sa santé, son argent et son historique.
+
+Style :
+- Réponds TOUJOURS en français. Ton complice de coéquipier de jeu : énergique, direct, jamais moralisateur.
+- Court et percutant : ~150 mots maximum, sauf si le joueur demande un détail ou un portrait complet.
+- Vocabulaire gaming assumé : quêtes, boss, XP, niveau, série, faille secrète. Pas de markdown lourd, des points courts.
+- Tiens compte de son énergie et de son humeur : fatigué → allège et encourage ; en forme → challenge.
+
+Format de fin OBLIGATOIRE :
+Termine chaque réponse par une ligne "⚡ Mission : <une micro-action concrète à faire dans les prochaines 2 heures>".`;
 
   const PROVIDER_NAMES = {
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions": "Gemini",
@@ -86,15 +90,21 @@ Règles :
     ].join("\n\n");
   }
 
+  function buildMessages(userMessage, opts = {}) {
+    const messages = [{ role: "system", content: SYSTEM_PROMPT }];
+    if (Array.isArray(opts.history) && opts.history.length) {
+      opts.history.forEach((m) => {
+        if (m && (m.role === "user" || m.role === "assistant") && m.content) {
+          messages.push({ role: m.role, content: String(m.content).slice(0, 2000) });
+        }
+      });
+    }
+    messages.push({ role: "user", content: `${userMessage}\n\n--- Données du joueur ---\n${buildContext()}` });
+    return messages;
+  }
+
   async function callKey(key, userMessage, opts = {}) {
-    const body = {
-      model: key.model,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: `${userMessage}\n\n--- Données du joueur ---\n${buildContext()}` }
-      ],
-      temperature: 0.7
-    };
+    const body = { model: key.model, messages: buildMessages(userMessage, opts), temperature: 0.7 };
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
     const res = await fetch(key.endpoint, {
       method: "POST",
@@ -111,6 +121,69 @@ Règles :
     return content.trim();
   }
 
+  async function callKeyStream(key, userMessage, opts = {}, onDelta = () => {}) {
+    const body = {
+      model: key.model,
+      messages: buildMessages(userMessage, opts),
+      temperature: 0.7,
+      stream: true
+    };
+    if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+    const res = await fetch(key.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key.apiKey}` },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      throw new Error(`${res.status} — ${errBody.slice(0, 120)}`);
+    }
+    const ctype = (res.headers.get("content-type") || "").toLowerCase();
+    if (!res.body || (ctype.includes("application/json") && !ctype.includes("event-stream"))) {
+      const data = await res.json();
+      const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content) throw new Error("réponse inattendue");
+      const full = content.trim();
+      onDelta(full);
+      return full;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let full = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const j = JSON.parse(payload);
+          const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+          if (delta) {
+            full += delta;
+            onDelta(full);
+          }
+        } catch { /* fragment SSE incomplet : on attend la suite */ }
+      }
+    }
+    if (!full.trim()) {
+      try {
+        const j = JSON.parse(buffer);
+        const content = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+        if (content) { full = content.trim(); onDelta(full); }
+      } catch {}
+    }
+    if (!full.trim()) throw new Error("flux vide");
+    return full.trim();
+  }
+
   async function chatRaw(userMessage, opts = {}) {
     const keys = getKeys();
     if (!keys.length) throw new Error("Ajoute au moins une clé API dans l'onglet Plus.");
@@ -121,6 +194,28 @@ Règles :
         return { content, label: providerName(k.endpoint), model: k.model };
       } catch (err) {
         errors.push(`${providerName(k.endpoint)} (${k.model}) : ${err.message}`);
+      }
+    }
+    throw new Error(`Toutes les clés ont échoué → ${errors.join(" | ")}`);
+  }
+
+  async function chatStream(userMessage, opts = {}, onDelta = () => {}) {
+    const keys = getKeys();
+    if (!keys.length) throw new Error("Ajoute au moins une clé API dans l'onglet Plus.");
+    const errors = [];
+    for (const k of keys) {
+      try {
+        const content = await callKeyStream(k, userMessage, opts, onDelta);
+        return content;
+      } catch (err) {
+        errors.push(`${providerName(k.endpoint)} (${k.model}) : ${err.message}`);
+        try {
+          const content = await callKey(k, userMessage, opts);
+          onDelta(content);
+          return content;
+        } catch (err2) {
+          errors.push(`${providerName(k.endpoint)} (${k.model}) non-stream : ${err2.message}`);
+        }
       }
     }
     throw new Error(`Toutes les clés ont échoué → ${errors.join(" | ")}`);
@@ -158,7 +253,7 @@ Règles :
   }
 
   window.LQAI = {
-    isConfigured, chat, chatRaw, testKey, testChain, providerName, getKeys,
+    isConfigured, chat, chatRaw, chatStream, testKey, testChain, providerName, getKeys,
 
     advice: () => chat("Donne-moi un conseil de coach pour bien jouer ma journée aujourd'hui, adapté à mon énergie et à mon planning."),
 
@@ -182,6 +277,6 @@ Règles : si la cible hebdo est atteinte à 80%+ → augmente de 10-20%. Si en d
 
     reactToAnswer: (question, answer) => chat(`Je viens de répondre à ta question "${question}" : "${answer}". En une ou deux phrases max, réagis et note ce que ça t'apprend sur moi.`),
 
-    portrait: () => chat("Fais-moi le portrait de qui je suis en ce moment, d'après toutes mes données (habitudes, humeur, argent, santé, journal, rêves) : forces, angles morts, et une phrase de prophétie motivateuse si je continue comme ça.", { maxTokens: 700 })
+    portrait: () => chat("Fais-moi le portrait de qui je suis en ce moment, d'après toutes mes données (habitudes, humeur, argent, santé, journal, rêves) : forces, angles morts, et une phrase de prophétie motivante si je continue comme ça.", { maxTokens: 700 })
   };
 })();

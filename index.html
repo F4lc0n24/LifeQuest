@@ -11,6 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>LifeQuest — Ta vie, en jeu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -44,8 +47,14 @@
           </div>
           <div class="day-ring-wrap">
             <svg class="day-ring" viewBox="0 0 100 100">
+              <defs>
+                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#7c5cff"/>
+                  <stop offset="1" stop-color="#00e5a0"/>
+                </linearGradient>
+              </defs>
               <circle class="ring-bg" cx="50" cy="50" r="42"/>
-              <circle id="ring-fill" class="ring-fill" cx="50" cy="50" r="42"/>
+              <circle id="ring-fill" class="ring-fill" stroke="url(#ringGrad)" cx="50" cy="50" r="42"/>
             </svg>
             <div class="ring-center"><span id="ring-pct">0%</span><small>journée</small></div>
           </div>
@@ -278,23 +287,28 @@
 
     <!-- ===================== COACH ===================== -->
     <section id="tab-coach" class="tab">
-      <div class="card">
+      <div class="card chat-card">
         <div class="card-head"><h3>🤖 Coach IA</h3><span id="ai-status"></span></div>
-        <div class="btn-row">
-          <button id="ai-advice" class="btn primary">💬 Conseil du jour</button>
-          <button id="ai-quests" class="btn">🎲 Propose des quêtes</button>
-          <button id="ai-review" class="btn">📈 Bilan de ma semaine</button>
-          <button id="ai-evolve" class="btn">⚙️ Évolue mes objectifs</button>
-          <button id="ai-ask" class="btn">🎓 Apprends à me connaître</button>
-          <button id="ai-portrait" class="btn">🧠 Portrait de ma vie</button>
+        <div class="btn-row quick-row">
+          <button id="ai-advice" class="btn small">💬 Conseil du jour</button>
+          <button id="ai-quests" class="btn small">🎲 Propose des quêtes</button>
+          <button id="ai-review" class="btn small">📈 Bilan de ma semaine</button>
+          <button id="ai-evolve" class="btn small">⚙️ Évolue mes objectifs</button>
+          <button id="ai-ask" class="btn small">🎓 Apprends à me connaître</button>
+          <button id="ai-portrait" class="btn small">🧠 Portrait de ma vie</button>
         </div>
-        <div id="ai-output" class="ai-output hidden"></div>
+        <div id="chat-log" class="chat-log"></div>
         <div id="ai-loading" class="ai-loading hidden"><span class="spinner"></span> Le coach réfléchit…</div>
+        <form id="chat-form" class="chat-input-row">
+          <input id="chat-input" class="input" type="text" placeholder="Écris à ton coach…" autocomplete="off">
+          <button class="btn primary chat-send" type="submit">➤</button>
+        </form>
+        <div class="btn-row"><button id="chat-clear" class="btn ghost small">🧹 Nouvelle conversation</button></div>
       </div>
       <div class="card">
-        <div class="card-head"><h3>📓 Ce que le coach a appris de toi</h3></div>
+        <div class="card-head"><h3>📕 Ce que tu as partagé au coach</h3></div>
         <ul id="journal-ai-list" class="journal-list"></ul>
-        <p id="journal-ai-empty" class="empty hidden">Utilise « Apprends à me connaître » pour lancer l'apprentissage.</p>
+        <p id="journal-ai-empty" class="empty hidden">Discute avec ton coach : ce que tu partages apparaîtra ici.</p>
       </div>
     </section>
 
@@ -369,7 +383,7 @@
           <button id="onboard-again" class="btn">🧭 Refaire l'onboarding</button>
           <button id="reset-btn" class="btn danger ghost">🗑️ Tout réinitialiser</button>
         </div>
-        <p class="muted small">Version 3.0 — Life OS gamifié : journal, finance, santé, rêves, badges, heatmap, sons.</p>
+        <p class="muted small">Version 3.1 — coach IA conversationnel en streaming, design premium.</p>
       </div>
     </section>
   </main>

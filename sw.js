@@ -1,5 +1,5 @@
 /* LifeQuest — service worker : mode hors ligne */
-const CACHE = "lifequest-v7";
+const CACHE = "lifequest-v8";
 const ASSETS = [
   "./",
   "./index.html",

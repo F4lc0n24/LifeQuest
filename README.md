@@ -1,4 +1,4 @@
-# ⚔️ LifeQuest v3 — Ton Life OS gamifié
+# ⚔️ LifeQuest v3.1 — Ton Life OS gamifié
 
 Application web **PWA** (PC + mobile) qui transforme ta vie en jeu vidéo :
 quêtes quotidiennes, planning hebdomadaire, **objectifs évolutifs**, **journal**,
@@ -9,6 +9,13 @@ confettis — et un **coach IA multi-clés** (bascule automatique) qui apprend
 100 % local : aucune inscription, aucun serveur, tes données restent sur ton appareil.
 
 ---
+
+## ✨ Nouveautés v3.1
+
+- 🎨 **Design premium** : police **Outfit**, dégradés animés (anneau du jour, titres, boutons), shimmer sur la barre d'XP, cartes en relief au survol, tabbar flottante en pilule, scrollbar custom.
+- 🤖 **Coach IA conversationnel** : discute avec ton coach dans un vrai chat — les réponses s'affichent **mot à mot en streaming**, la **conversation est mémorisée** (60 messages) et le coach garde le fil entre tes sessions.
+- 🔁 **Toujours multi-clés** : si une clé échoue, il passe automatiquement à la suivante (streaming, puis repli non-stream).
+- ⚡ Chaque réponse du coach se termine par une **micro-mission** à faire dans les 2 h.
 
 ## ✨ Nouveautés v3
 
@@ -80,8 +87,8 @@ lifequest/
 ├── sw.js                 # Service worker (hors ligne, cache v7)
 ├── css/style.css         # Design aurora, responsive, animations
 ├── js/
-│   ├── store.js          # État, migration v1→v3, XP, badges, finance, journal
-│   ├── ai.js             # Coach IA multi-clés (failover), contexte enrichi, portrait
+│   ├── store.js          # État, migration v1→v3.1 (mémoire du coach), XP, badges, finance, journal
+│   ├── ai.js             # Coach IA multi-clés (failover), streaming SSE, contexte enrichi
 │   └── app.js            # UI complète : journal, finance, santé, sons, confettis…
 └── icons/
 ```
